@@ -117,6 +117,42 @@
     @apply border-border outline-ring/50;
   }
   body {
-    @apply bg-background text-foreground;
+    @apply bg-background text-foreground min-h-screen;
   }
+}
+
+/* Futuristic gradient background + subtle animated blobs */
+.bg-grid-glow {
+  background-image:
+    radial-gradient(60rem 40rem at 20% -10%, oklch(0.3 0.15 300 / 35%), transparent 60%),
+    radial-gradient(50rem 30rem at 110% 10%, oklch(0.35 0.16 350 / 35%), transparent 60%),
+    radial-gradient(80rem 60rem at 50% 120%, oklch(0.38 0.16 20 / 30%), transparent 60%),
+    linear-gradient(180deg, oklch(0.17 0.02 300) 0%, oklch(0.14 0 0) 60%);
+}
+
+.glass {
+  @apply bg-white/5 dark:bg-white/5 backdrop-blur-xl border border-white/10 shadow-[0_0_1px_0_rgba(255,255,255,0.3)];
+}
+
+.btn-primary {
+  @apply relative inline-flex items-center justify-center rounded-xl px-5 py-3 font-medium text-white transition-all;
+}
+.btn-primary::before {
+  content: "";
+  @apply absolute inset-0 rounded-xl bg-gradient-to-r from-fuchsia-500 via-indigo-500 to-cyan-400 opacity-80 blur-[2px];
+}
+.btn-primary > span {
+  @apply relative z-10;
+}
+
+.input {
+  @apply w-full rounded-xl bg-white/5 border border-white/10 px-4 py-3 text-sm text-white placeholder:text-white/40 outline-none transition-shadow focus:shadow-[0_0_0_4px_rgba(168,85,247,0.2)];
+}
+
+.helper {
+  @apply mt-2 text-xs text-white/50;
+}
+
+.title-gradient {
+  @apply bg-clip-text text-transparent bg-gradient-to-r from-cyan-400 via-indigo-400 to-fuchsia-400;
 }
