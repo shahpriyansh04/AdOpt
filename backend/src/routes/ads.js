@@ -127,6 +127,7 @@ router.post("/create", async (req, res) => {
         tone,
         includeCta,
         ctaText,
+        targetAudience,
         images = [],
         brand,
     } = req.body || {};
@@ -142,7 +143,7 @@ router.post("/create", async (req, res) => {
         brand: brand || "Playstation",
         product: productName,
         goal: "Increase brand awareness",
-        audience: "Young Genz boys",
+        audience: targetAudience || "Young Genz boys",
         tone,
     };
 
@@ -172,7 +173,15 @@ router.post("/create", async (req, res) => {
             data = { raw: text };
         }
         if (!resp.ok) {
-            throw new Error((data && (data.error || data.message)) || "n8n call failed");
+            // Better error message extraction from n8n
+            const errorMsg = data?.error || data?.message || data?.raw || text || `n8n call failed with status ${resp.status}`;
+            console.error("n8n webhook error:", {
+                status: resp.status,
+                url: n8nUrl,
+                error: errorMsg,
+                response: data
+            });
+            throw new Error(errorMsg);
         }
 
         // Normalize common n8n response shapes (object, array, nested under data)
@@ -189,8 +198,8 @@ router.post("/create", async (req, res) => {
 
         const info = db
             .prepare(
-                `INSERT INTO ads (user_id, brand, product, about_product, main_message, tone, include_cta, cta_text, images_json, headline, body, cta, image_url, n8n_response_json)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+                `INSERT INTO ads (user_id, brand, product, about_product, main_message, tone, include_cta, cta_text, target_audience, images_json, headline, body, cta, image_url, n8n_response_json)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
             )
             .run(
                 anonUserId,
@@ -201,6 +210,7 @@ router.post("/create", async (req, res) => {
                 tone,
                 includeCta ? 1 : 0,
                 ctaText || null,
+                targetAudience || null,
                 JSON.stringify(images || []),
                 headline,
                 body,
