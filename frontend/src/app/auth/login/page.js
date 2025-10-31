@@ -49,7 +49,7 @@ export default function LoginPage() {
               </div>
 
               <div className="pt-2">
-                <Link href="/dashboard">
+                <Link href="/onboarding">
                   <Button className="w-full">
                     <span>Sign in</span>
                   </Button>

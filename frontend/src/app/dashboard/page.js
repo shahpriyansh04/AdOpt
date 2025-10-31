@@ -1,42 +1,12 @@
-<<<<<<< Updated upstream
-import Link from "next/link";
-import { Megaphone } from "lucide-react";
-
-export default function Page() {
-    return (
-        <div className="w-full">
-            <div className="flex h-[calc(100vh-4rem)] w-full items-center justify-center">
-                <div className="flex h-full w-full flex-col items-center justify-center rounded-xl border border-dashed bg-card p-10 text-center">
-                    <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-secondary">
-                        <Megaphone className="h-7 w-7 text-muted-foreground" />
-                    </div>
-                    <h1 className="mt-5 text-3xl font-semibold tracking-tight">No ads yet</h1>
-                    <p className="mt-2 max-w-md text-sm text-muted-foreground">
-                        When you create ads, they will show up here. Start with your first one below.
-                    </p>
-                    <div className="mt-6">
-                        <Link
-                            href="/dashboard/new"
-                            className="inline-flex items-center justify-center rounded-md bg-secondary px-5 py-3 text-sm font-medium text-foreground hover:opacity-90"
-                        >
-                            Create your first ad
-                        </Link>
-                    </div>
-                </div>
-            </div>
-        </div>
-    );
-}
-
-
-=======
 "use client";
 
 import GlassCard from "@/components/ui/GlassCard";
 import Button from "@/components/ui/Button";
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 
 export default function DashboardPage() {
+  const router = useRouter();
   const [form, setForm] = useState({
     brand: "",
     product: "",
@@ -47,6 +17,15 @@ export default function DashboardPage() {
 
   function update(field) {
     return (e) => setForm((f) => ({ ...f, [field]: e.target.value }));
+  }
+
+  function onSubmit(e) {
+    e.preventDefault();
+    router.push("/dashboard/new");
+  }
+
+  function onReset() {
+    setForm({ brand: "", product: "", audience: "", goal: "", tone: "" });
   }
 
   return (
@@ -68,7 +47,7 @@ export default function DashboardPage() {
         </header>
 
         <GlassCard className="p-8">
-          <form className="grid grid-cols-1 gap-8 md:grid-cols-2">
+          <form onSubmit={onSubmit} className="grid grid-cols-1 gap-8 md:grid-cols-2">
             <div className="md:col-span-1">
               <label htmlFor="brand" className="text-sm text-white/80">Brand Name</label>
               <input
@@ -131,7 +110,7 @@ export default function DashboardPage() {
             </div>
 
             <div className="md:col-span-2 flex items-center justify-end gap-3 pt-2">
-              <button type="button" className="rounded-xl border border-white/10 px-5 py-3 text-sm text-white/80 hover:bg-white/5 transition-colors">Reset</button>
+              <button type="button" onClick={onReset} className="rounded-xl border border-white/10 px-5 py-3 text-sm text-white/80 hover:bg-white/5 transition-colors">Reset</button>
               <Button type="submit">
                 <span>Generate Strategy</span>
               </Button>
@@ -143,4 +122,3 @@ export default function DashboardPage() {
   );
 }
 
->>>>>>> Stashed changes
