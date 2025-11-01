@@ -112,7 +112,7 @@ export default function DashboardPage() {
             <div className="md:col-span-2 flex items-center justify-end gap-3 pt-2">
               <button type="button" onClick={onReset} className="rounded-xl border border-white/10 px-5 py-3 text-sm text-white/80 hover:bg-white/5 transition-colors">Reset</button>
               <Button type="submit">
-                <span>Generate Strategy</span>
+                <span>Continue</span>
               </Button>
             </div>
           </form>

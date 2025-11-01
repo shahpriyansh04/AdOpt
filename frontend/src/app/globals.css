@@ -149,6 +149,32 @@
   @apply w-full rounded-xl bg-white/5 border border-white/10 px-4 py-3 text-sm text-white placeholder:text-white/40 outline-none transition-shadow focus:shadow-[0_0_0_4px_rgba(168,85,247,0.2)];
 }
 
+/* Select dropdown styling - ensure text is visible */
+select.input {
+  @apply bg-white/5 text-white;
+  color: white !important;
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath fill='white' d='M6 9L1 4h10z'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 1rem center;
+  padding-right: 2.5rem;
+}
+
+select.input:focus {
+  @apply bg-white/10;
+  color: white !important;
+}
+
+select.input option {
+  background-color: oklch(0.2 0.02 300);
+  color: white;
+}
+
+select.input option:checked {
+  background-color: oklch(0.35 0.15 300);
+  color: white;
+}
+
 .helper {
   @apply mt-2 text-xs text-white/50;
 }

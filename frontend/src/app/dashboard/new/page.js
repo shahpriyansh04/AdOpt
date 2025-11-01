@@ -2,6 +2,8 @@
 
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
+import GlassCard from "@/components/ui/GlassCard";
+import Button from "@/components/ui/Button";
 const API_BASE = process.env.NEXT_PUBLIC_API_BASE || "http://localhost:4000";
 
 export default function NewAdPage() {
@@ -168,220 +170,204 @@ export default function NewAdPage() {
     }
 
     return (
-        <div className="w-full min-h-[calc(100vh-0px)]">
-            <div className="relative overflow-hidden rounded-xl border bg-card p-6">
-                <div className="pointer-events-none absolute -right-20 -top-20 h-64 w-64 rounded-full bg-gradient-to-tr from-chart-2/30 to-chart-5/30 blur-2xl" />
-                <h1 className="text-2xl font-semibold tracking-tight">Create ad</h1>
-                <p className="mt-2 text-sm text-muted-foreground">
+        <div className="relative w-full min-h-[calc(100vh-0px)] px-6 py-8">
+            <div className="pointer-events-none absolute inset-0 opacity-40">
+                <div className="absolute -top-20 -left-20 h-[30rem] w-[30rem] rounded-full bg-gradient-to-tr from-cyan-400/20 via-indigo-500/20 to-fuchsia-500/20 blur-3xl" />
+                <div className="absolute -bottom-20 -right-20 h-[26rem] w-[26rem] rounded-full bg-gradient-to-tr from-fuchsia-500/20 via-indigo-500/20 to-cyan-400/20 blur-3xl" />
+            </div>
+
+            <div className="relative z-10 mb-8">
+                <h1 className="title-gradient text-3xl font-semibold tracking-tight">Create Ad</h1>
+                <p className="mt-1 text-sm text-white/60">
                     Provide details to generate an ad creative.
                 </p>
             </div>
 
-            <div className="mt-6 grid gap-6 lg:grid-cols-2 lg:items-start">
-                <form onSubmit={onSubmit} className="space-y-6">
-                    <div>
-                        <label className="block text-sm font-medium">Product name</label>
-                        <input
-                            type="text"
-                            value={productName}
-                            onChange={(e) => setProductName(e.target.value)}
-                            placeholder="e.g., SuperWidget Pro"
-                            className="mt-2 w-full rounded-md border border-input bg-background px-3 py-2 text-sm outline-none focus:ring-2"
-                            required
-                        />
-                    </div>
-
-                    <div>
-                        <label className="block text-sm font-medium">About product</label>
-                        <textarea
-                            value={aboutProduct}
-                            onChange={(e) => setAboutProduct(e.target.value)}
-                            placeholder="Briefly describe the product, audience, differentiators..."
-                            className="mt-2 min-h-28 w-full rounded-md border border-input bg-background px-3 py-2 text-sm outline-none focus:ring-2"
-                            required
-                        />
-                    </div>
-
-                    <div>
-                        <label className="block text-sm font-medium">
-                            Advertisement Goal
-                        </label>
-                        <input
-                            type="text"
-                            value={mainMessage}
-                            onChange={(e) => setMainMessage(e.target.value)}
-                            placeholder="e.g., Increase brand awareness, Drive sales, Generate leads, Promote new product launch"
-                            className="mt-2 w-full rounded-md border border-input bg-background px-3 py-2 text-sm outline-none focus:ring-2"
-                            required
-                        />
-                    </div>
-
-                    <div>
-                        <label className="block text-sm font-medium">
-                            Who is your target audience?
-                        </label>
-                        <input
-                            type="text"
-                            value={targetAudience}
-                            onChange={(e) => setTargetAudience(e.target.value)}
-                            placeholder="e.g., Young GenZ boys, Professionals aged 25-40, Fitness enthusiasts in urban areas"
-                            className="mt-2 w-full rounded-md border border-input bg-background px-3 py-2 text-sm outline-none focus:ring-2"
-                            required
-                        />
-                    </div>
-
-                    <div className="grid gap-4 sm:grid-cols-2">
+            <div className="relative z-10 grid gap-6 lg:grid-cols-2 lg:items-start">
+                <GlassCard className="p-6">
+                    <form onSubmit={onSubmit} className="space-y-6">
                         <div>
-                            <label className="block text-sm font-medium">Describe the tone or vibe of your ad</label>
-                            <select
-                                value={tone}
-                                onChange={(e) => setTone(e.target.value)}
-                                className="mt-2 w-full rounded-md border border-input bg-background px-3 py-2 text-sm outline-none focus:ring-2"
-                            >
-                                <option>Professional</option>
-                                <option>Playful</option>
-                                <option>Bold</option>
-                                <option>Minimal</option>
-                                <option>Informative</option>
-                            </select>
+                            <label className="block text-sm text-white/80">Product name</label>
+                            <input
+                                type="text"
+                                value={productName}
+                                onChange={(e) => setProductName(e.target.value)}
+                                placeholder="e.g., SuperWidget Pro"
+                                className="input mt-2"
+                                required
+                            />
                         </div>
+
                         <div>
-                            <label className="block text-sm font-medium">
-                                Would you like the creative to include a call-to-action (CTA)?
+                            <label className="block text-sm text-white/80">About product</label>
+                            <textarea
+                                value={aboutProduct}
+                                onChange={(e) => setAboutProduct(e.target.value)}
+                                placeholder="Briefly describe the product, audience, differentiators..."
+                                className="input mt-2 min-h-28 resize-y"
+                                required
+                            />
+                        </div>
+
+                        <div>
+                            <label className="block text-sm text-white/80">
+                                Advertisement Goal
                             </label>
-                            <select
-                                value={includeCta}
-                                onChange={(e) => setIncludeCta(e.target.value)}
-                                className="mt-2 w-full rounded-md border border-input bg-background px-3 py-2 text-sm outline-none focus:ring-2"
-                            >
-                                <option>Yes</option>
-                                <option>No</option>
-                            </select>
+                            <input
+                                type="text"
+                                value={mainMessage}
+                                onChange={(e) => setMainMessage(e.target.value)}
+                                placeholder="e.g., Increase brand awareness, Drive sales, Generate leads, Promote new product launch"
+                                className="input mt-2"
+                                required
+                            />
                         </div>
-                        {includeCta === "Yes" && (
+
+                        <div>
+                            <label className="block text-sm text-white/80">
+                                Who is your target audience?
+                            </label>
+                            <input
+                                type="text"
+                                value={targetAudience}
+                                onChange={(e) => setTargetAudience(e.target.value)}
+                                placeholder="e.g., Young GenZ boys, Professionals aged 25-40, Fitness enthusiasts in urban areas"
+                                className="input mt-2"
+                                required
+                            />
+                        </div>
+
+                        <div className="grid gap-4 sm:grid-cols-2">
                             <div>
-                                <label className="block text-sm font-medium">CTA text</label>
-                                <input
-                                    type="text"
-                                    value={ctaText}
-                                    onChange={(e) => setCtaText(e.target.value)}
-                                    placeholder="e.g., Shop now / Sign up / Get started"
-                                    className="mt-2 w-full rounded-md border border-input bg-background px-3 py-2 text-sm outline-none focus:ring-2"
-                                />
+                                <label className="block text-sm text-white/80">Describe the tone or vibe of your ad</label>
+                                <select
+                                    value={tone}
+                                    onChange={(e) => setTone(e.target.value)}
+                                    className="input mt-2"
+                                >
+                                    <option>Professional</option>
+                                    <option>Playful</option>
+                                    <option>Bold</option>
+                                    <option>Minimal</option>
+                                    <option>Informative</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label className="block text-sm text-white/80">
+                                    Would you like the creative to include a call-to-action (CTA)?
+                                </label>
+                                <select
+                                    value={includeCta}
+                                    onChange={(e) => setIncludeCta(e.target.value)}
+                                    className="input mt-2"
+                                >
+                                    <option>Yes</option>
+                                    <option>No</option>
+                                </select>
+                            </div>
+                            {includeCta === "Yes" && (
+                                <div>
+                                    <label className="block text-sm text-white/80">CTA text</label>
+                                    <input
+                                        type="text"
+                                        value={ctaText}
+                                        onChange={(e) => setCtaText(e.target.value)}
+                                        placeholder="e.g., Shop now / Sign up / Get started"
+                                        className="input mt-2"
+                                    />
+                                </div>
+                            )}
+                        </div>
+
+                        <div className="grid gap-4 sm:grid-cols-2">
+                            <div>
+                                <label className="block text-sm text-white/80">Which metric do you want to optimize for initially?</label>
+                                <select
+                                    value={optimizeFor}
+                                    onChange={(e) => setOptimizeFor(e.target.value)}
+                                    className="input mt-2"
+                                >
+                                    <option>ROAS</option>
+                                    <option>CAC</option>
+                                    <option>Remarketing</option>
+                                    <option>Discovery</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label className="block text-sm text-white/80">Would you like to see performance projections?</label>
+                                <select
+                                    value={projections}
+                                    onChange={(e) => setProjections(e.target.value)}
+                                    className="input mt-2"
+                                >
+                                    <option>Yes</option>
+                                    <option>No</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        {submitError && (
+                            <div className="rounded-xl border border-red-500/40 bg-red-500/10 px-3 py-2 text-sm text-red-400">
+                                {submitError}
                             </div>
                         )}
-                    </div>
 
-                    <div className="rounded-lg border p-4">
-                        <label className="block text-sm font-medium">Product image(s) upload</label>
-                        <input
-                            type="file"
-                            accept="image/*"
-                            multiple
-                            onChange={onFileChange}
-                            className="mt-2 block w-full text-sm file:mr-4 file:rounded-md file:border-0 file:bg-secondary file:px-3 file:py-2 file:text-sm file:font-medium file:text-foreground hover:file:opacity-90"
-                        />
-                        {previews.length > 0 && (
-                            <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3">
-                                {previews.map((p) => (
-                                    <div key={p.name} className="overflow-hidden rounded-md border">
-                                        <img src={p.url} alt={p.name} className="aspect-video w-full object-cover" />
-                                        <div className="truncate px-2 py-1 text-xs text-muted-foreground">{p.name}</div>
-                                    </div>
-                                ))}
-                            </div>
-                        )}
-                    </div>
-
-                    <div className="grid gap-4 sm:grid-cols-2">
-                        <div>
-                            <label className="block text-sm font-medium">Which metric do you want to optimize for initially?</label>
-                            <select
-                                value={optimizeFor}
-                                onChange={(e) => setOptimizeFor(e.target.value)}
-                                className="mt-2 w-full rounded-md border border-input bg-background px-3 py-2 text-sm outline-none focus:ring-2"
+                        <div className="pt-2">
+                            <button
+                                type="submit"
+                                disabled={isSubmitting}
+                                className="btn-primary w-full disabled:opacity-60 disabled:cursor-not-allowed"
                             >
-                                <option>ROAS</option>
-                                <option>CAC</option>
-                                <option>Remarketing</option>
-                                <option>Discovery</option>
-                            </select>
+                                <span>{isSubmitting ? "Generating..." : "Create ad"}</span>
+                            </button>
                         </div>
-                        <div>
-                            <label className="block text-sm font-medium">Would you like to see performance projections?</label>
-                            <select
-                                value={projections}
-                                onChange={(e) => setProjections(e.target.value)}
-                                className="mt-2 w-full rounded-md border border-input bg-background px-3 py-2 text-sm outline-none focus:ring-2"
-                            >
-                                <option>Yes</option>
-                                <option>No</option>
-                            </select>
-                        </div>
-                    </div>
+                    </form>
+                </GlassCard>
 
-                    {submitError && (
-                        <div className="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive">
-                            {submitError}
-                        </div>
-                    )}
-
-                    <div className="pt-2">
-                        <button
-                            type="submit"
-                            disabled={isSubmitting}
-                            className="inline-flex items-center justify-center rounded-md bg-gradient-to-r from-chart-4 to-chart-1 px-5 py-2.5 text-sm font-medium text-primary-foreground shadow hover:opacity-90 disabled:opacity-60"
-                        >
-                            {isSubmitting ? "Generating..." : "Create ad"}
-                        </button>
-                    </div>
-                </form>
-
-                <div className="rounded-xl border bg-card p-6 h-full min-h-[50vh] lg:min-h-[calc(100vh-14rem)] overflow-auto">
-                    <div className="text-lg font-bold mb-4 bg-gradient-to-r from-chart-4 to-chart-1 bg-clip-text text-transparent">Selected Ad</div>
-                    <div className="min-h-40 rounded-lg border-2 bg-background p-6">
+                <GlassCard className="p-6 h-full min-h-[50vh] lg:min-h-[calc(100vh-14rem)] overflow-auto">
+                    <div className="title-gradient text-lg font-bold mb-4">Selected Ad</div>
+                    <div className="min-h-40 rounded-xl glass border border-white/10 p-6">
                         {isSubmitting && (
                             <CrazyLoader />
                         )}
                         {!isSubmitting && !selectedAd && !submitError && (
-                            <div className="text-muted-foreground">Selected ad will appear here.</div>
+                            <div className="text-white/60">Selected ad will appear here.</div>
                         )}
                         {!isSubmitting && selectedAd && (
                             <>
                                 <SelectedAdView data={selectedAd} />
-                                <div className="mt-6 pt-6 border-t flex justify-between gap-4">
+                                <div className="mt-6 pt-6 border-t border-white/10 flex justify-between gap-4">
                                     <button
                                         onClick={handlePickAnother}
-                                        className="inline-flex items-center justify-center rounded-md bg-secondary px-4 py-2 text-sm font-medium text-foreground hover:opacity-90 transition-all"
+                                        className="inline-flex items-center justify-center rounded-xl border border-white/10 px-4 py-2 text-sm font-medium text-white/80 hover:bg-white/5 transition-all"
                                     >
                                         Pick Another
                                     </button>
-                                    <button
+                                    <Button
                                         onClick={() => {
                                             router.push("/dashboard/google");
                                         }}
-                                        className="inline-flex items-center justify-center rounded-md bg-gradient-to-r from-chart-4 to-chart-1 px-6 py-2.5 text-sm font-semibold text-primary-foreground shadow-lg hover:shadow-xl transition-all hover:scale-105 active:scale-95"
                                     >
-                                        Proceed with Selected ✨
-                                    </button>
+                                        <span>Proceed with Selected ✨</span>
+                                    </Button>
                                 </div>
                             </>
                         )}
                     </div>
-                </div>
+                </GlassCard>
             </div>
 
             {/* Carousel Popup */}
             {showCarousel && allAds.length > 0 && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm animate-in fade-in duration-300">
-                    <div className="relative w-full h-full max-w-[95vw] max-h-[95vh] bg-card rounded-xl border shadow-2xl overflow-hidden flex flex-col animate-in zoom-in-95 duration-300">
-                        <div className="flex items-center justify-between p-6 border-b bg-gradient-to-r from-chart-2/10 to-chart-5/10">
-                            <h2 className="text-2xl font-bold bg-gradient-to-r from-chart-4 to-chart-1 bg-clip-text text-transparent">
-                                Select an Ad <span className="text-foreground">({carouselIndex + 1} of {allAds.length})</span>
+                <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm animate-in fade-in duration-300">
+                    <div className="relative w-full h-full max-w-[95vw] max-h-[95vh] glass rounded-2xl border border-white/10 shadow-2xl overflow-hidden flex flex-col animate-in zoom-in-95 duration-300">
+                        <div className="flex items-center justify-between p-6 border-b border-white/10 bg-white/5">
+                            <h2 className="title-gradient text-2xl font-bold">
+                                Select an Ad <span className="text-white/80">({carouselIndex + 1} of {allAds.length})</span>
                             </h2>
                             <button
                                 onClick={() => setShowCarousel(false)}
-                                className="text-muted-foreground hover:text-foreground text-3xl leading-none transition-all hover:scale-110 hover:rotate-90"
+                                className="text-white/60 hover:text-white text-3xl leading-none transition-all hover:scale-110 hover:rotate-90"
                             >
                                 ×
                             </button>
@@ -392,7 +378,7 @@ export default function NewAdPage() {
                             {allAds.length > 1 && (
                                 <button
                                     onClick={prevCarousel}
-                                    className="absolute left-6 top-1/2 -translate-y-1/2 z-20 bg-background/95 hover:bg-background border-2 rounded-full p-3 shadow-xl transition-all hover:scale-110 hover:shadow-2xl active:scale-95"
+                                    className="absolute left-6 top-1/2 -translate-y-1/2 z-20 glass border border-white/20 hover:bg-white/10 rounded-full p-3 shadow-xl transition-all hover:scale-110 hover:shadow-2xl active:scale-95 text-white"
                                     aria-label="Previous ad"
                                 >
                                     <svg className="w-7 h-7" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -415,7 +401,7 @@ export default function NewAdPage() {
                             {allAds.length > 1 && (
                                 <button
                                     onClick={nextCarousel}
-                                    className="absolute right-6 top-1/2 -translate-y-1/2 z-20 bg-background/95 hover:bg-background border-2 rounded-full p-3 shadow-xl transition-all hover:scale-110 hover:shadow-2xl active:scale-95"
+                                    className="absolute right-6 top-1/2 -translate-y-1/2 z-20 glass border border-white/20 hover:bg-white/10 rounded-full p-3 shadow-xl transition-all hover:scale-110 hover:shadow-2xl active:scale-95 text-white"
                                     aria-label="Next ad"
                                 >
                                     <svg className="w-7 h-7" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -427,14 +413,14 @@ export default function NewAdPage() {
 
                         {/* Carousel Indicators */}
                         {allAds.length > 1 && (
-                            <div className="flex justify-center gap-3 p-6 border-t bg-gradient-to-r from-chart-2/5 to-chart-5/5">
+                            <div className="flex justify-center gap-3 p-6 border-t border-white/10 bg-white/5">
                                 {allAds.map((_, index) => (
                                     <button
                                         key={index}
                                         onClick={() => setCarouselIndex(index)}
                                         className={`h-3 rounded-full transition-all duration-300 ${index === carouselIndex
-                                            ? "w-12 bg-gradient-to-r from-chart-4 to-chart-1 shadow-lg scale-110"
-                                            : "w-3 bg-muted hover:bg-muted-foreground/50 hover:scale-110"
+                                            ? "w-12 bg-gradient-to-r from-fuchsia-500 to-cyan-400 shadow-lg scale-110"
+                                            : "w-3 bg-white/20 hover:bg-white/30 hover:scale-110"
                                             }`}
                                         aria-label={`Go to ad ${index + 1}`}
                                     />
@@ -443,13 +429,10 @@ export default function NewAdPage() {
                         )}
 
                         {/* Select Button */}
-                        <div className="p-6 border-t bg-gradient-to-r from-chart-2/10 to-chart-5/10 flex justify-end">
-                            <button
-                                onClick={handleSelectAd}
-                                className="inline-flex items-center justify-center rounded-md bg-gradient-to-r from-chart-4 to-chart-1 px-8 py-3 text-base font-semibold text-primary-foreground shadow-lg hover:shadow-xl transition-all hover:scale-105 active:scale-95"
-                            >
-                                Select This Ad ✨
-                            </button>
+                        <div className="p-6 border-t border-white/10 bg-white/5 flex justify-end">
+                            <Button onClick={handleSelectAd}>
+                                <span>Select This Ad ✨</span>
+                            </Button>
                         </div>
                     </div>
                 </div>
@@ -469,16 +452,16 @@ function SelectedAdView({ data }) {
                     <div className="flex items-center gap-3">
                         {data.adType && (
                             <div>
-                                <div className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-1">Ad Type</div>
-                                <div className="inline-flex items-center px-3 py-1 rounded-full bg-gradient-to-r from-chart-4 to-chart-1 text-primary-foreground text-sm font-semibold">
+                                <div className="text-xs font-semibold text-white/60 uppercase tracking-wide mb-1">Ad Type</div>
+                                <div className="inline-flex items-center px-3 py-1 rounded-full bg-gradient-to-r from-fuchsia-500 to-cyan-400 text-white text-sm font-semibold">
                                     {data.adType}
                                 </div>
                             </div>
                         )}
                         {data.budget && (
                             <div>
-                                <div className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-1">Budget</div>
-                                <div className="text-xl font-bold text-foreground">₹{data.budget.toLocaleString()}</div>
+                                <div className="text-xs font-semibold text-white/60 uppercase tracking-wide mb-1">Budget</div>
+                                <div className="text-xl font-bold text-white">₹{data.budget.toLocaleString()}</div>
                             </div>
                         )}
                     </div>
@@ -490,7 +473,7 @@ function SelectedAdView({ data }) {
                         <img
                             src={data.imageUrl}
                             alt={data.headline || data.title || "Generated Ad Image"}
-                            className="w-full max-h-[500px] object-contain rounded-2xl shadow-xl border-2 border-border/50"
+                            className="w-full max-h-[500px] object-contain rounded-2xl shadow-xl border-2 border-white/10"
                         />
                     </div>
                 )}
@@ -499,22 +482,22 @@ function SelectedAdView({ data }) {
                 <div className="space-y-4">
                     {data.headline && (
                         <div>
-                            <div className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-1">Headline</div>
-                            <div className="text-xl font-bold text-foreground">{data.headline}</div>
+                            <div className="text-xs font-semibold text-white/60 uppercase tracking-wide mb-1">Headline</div>
+                            <div className="text-xl font-bold text-white">{data.headline}</div>
                         </div>
                     )}
 
                     {data.title && !data.headline && (
                         <div>
-                            <div className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-1">Title</div>
-                            <div className="text-xl font-bold text-foreground">{data.title}</div>
+                            <div className="text-xs font-semibold text-white/60 uppercase tracking-wide mb-1">Title</div>
+                            <div className="text-xl font-bold text-white">{data.title}</div>
                         </div>
                     )}
 
                     {(data.body || data.description || data.copy) && (
                         <div>
-                            <div className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-2">Description</div>
-                            <div className="text-base text-foreground leading-relaxed">
+                            <div className="text-xs font-semibold text-white/60 uppercase tracking-wide mb-2">Description</div>
+                            <div className="text-base text-white/90 leading-relaxed">
                                 {data.body || data.description || data.copy}
                             </div>
                         </div>
@@ -522,8 +505,8 @@ function SelectedAdView({ data }) {
 
                     {data.cta && (
                         <div>
-                            <div className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-1">Call to Action</div>
-                            <div className="text-base text-foreground font-medium">
+                            <div className="text-xs font-semibold text-white/60 uppercase tracking-wide mb-1">Call to Action</div>
+                            <div className="text-base text-white font-medium">
                                 {data.cta}
                             </div>
                         </div>
@@ -580,12 +563,12 @@ function CarouselAdView({ data }) {
                 {(data.adType || data.budget) && (
                     <div className="flex items-center gap-3 mb-4">
                         {data.adType && (
-                            <div className="px-3 py-1 rounded-full bg-gradient-to-r from-chart-4 to-chart-1 text-primary-foreground text-xs font-semibold">
+                            <div className="px-3 py-1 rounded-full bg-gradient-to-r from-fuchsia-500 to-cyan-400 text-white text-xs font-semibold">
                                 {data.adType}
                             </div>
                         )}
                         {data.budget && (
-                            <div className="px-3 py-1 rounded-full bg-secondary text-foreground text-xs font-semibold">
+                            <div className="px-3 py-1 rounded-full glass border border-white/10 text-white text-xs font-semibold">
                                 ₹{data.budget.toLocaleString()}
                             </div>
                         )}
@@ -602,9 +585,9 @@ function CarouselAdView({ data }) {
                     </div>
                 )}
                 <div className="mt-4 space-y-1 text-center px-4">
-                    {data.headline && <div className="text-lg font-bold">{data.headline}</div>}
-                    {data.body && <div className="text-sm text-muted-foreground">{data.body}</div>}
-                    {data.cta && <div className="text-sm font-semibold text-primary">{data.cta}</div>}
+                    {data.headline && <div className="text-lg font-bold text-white">{data.headline}</div>}
+                    {data.body && <div className="text-sm text-white/70">{data.body}</div>}
+                    {data.cta && <div className="text-sm font-semibold text-cyan-400">{data.cta}</div>}
                 </div>
             </div>
         );
@@ -659,7 +642,7 @@ function CrazyLoader() {
                 <h3 className="text-2xl font-bold bg-gradient-to-r from-chart-4 via-chart-1 to-chart-5 bg-clip-text text-transparent animate-pulse">
                     ✨ Generating 7 Amazing Ads... ✨
                 </h3>
-                <p className="text-sm text-muted-foreground animate-pulse">
+                <p className="text-sm text-white/60 animate-pulse">
                     Our AI is crafting unique variations just for you
                 </p>
                 <div className="flex justify-center gap-1 pt-2">
