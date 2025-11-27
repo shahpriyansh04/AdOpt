@@ -2,7 +2,7 @@
 
 import GlassCard from "@/components/ui/GlassCard";
 import Button from "@/components/ui/Button";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 
 export default function DashboardPage() {
@@ -15,12 +15,24 @@ export default function DashboardPage() {
     tone: "",
   });
 
+  // Load brand name from localStorage if available
+  useEffect(() => {
+    const storedBrandName = localStorage.getItem("brandName");
+    if (storedBrandName) {
+      setForm((prev) => ({ ...prev, brand: storedBrandName }));
+    }
+  }, []);
+
   function update(field) {
     return (e) => setForm((f) => ({ ...f, [field]: e.target.value }));
   }
 
   function onSubmit(e) {
     e.preventDefault();
+    // Store brand name in localStorage for use in ad creation
+    if (form.brand.trim()) {
+      localStorage.setItem("brandName", form.brand.trim());
+    }
     router.push("/dashboard/new");
   }
 

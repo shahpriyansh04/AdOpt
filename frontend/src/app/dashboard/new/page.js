@@ -47,6 +47,9 @@ export default function NewAdPage() {
         setSelectedAd(null);
         setCarouselIndex(0);
 
+        // Get brand name from localStorage (set during onboarding)
+        const storedBrandName = localStorage.getItem("brandName") || "Apple";
+
         // Backend expects form-shaped payload; brand can be overridden server-side if needed
         const payload = {
             productName,
@@ -57,7 +60,7 @@ export default function NewAdPage() {
             ctaText: includeCta === "Yes" ? ctaText : null,
             targetAudience,
             images: files.map((f) => ({ name: f.name, size: f.size, type: f.type })),
-            brand: "Apple",
+            brand: storedBrandName,
         };
 
         try {
