@@ -1,69 +1,89 @@
 "use client";
 
-import Link from "next/link";
-import GlassCard from "@/components/ui/GlassCard";
-import Button from "@/components/ui/Button";
 import { useState } from "react";
+import { useRouter } from "next/navigation";
+import Button from "@/components/ui/Button";
+import Input from "@/components/ui/Input";
+import GlassCard from "@/components/ui/GlassCard";
 
 export default function LoginPage() {
+  const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
 
+  const handleSubmit = (e) => {
+    e.preventDefault();
+    router.push("/onboarding");
+  };
+
   return (
-    <div className="relative min-h-[100dvh] bg-grid-glow overflow-hidden">
-      <div className="pointer-events-none absolute inset-0 opacity-40">
-        <div className="absolute -top-40 left-1/2 h-[40rem] w-[40rem] -translate-x-1/2 rounded-full bg-gradient-to-tr from-fuchsia-500/20 via-indigo-500/20 to-cyan-400/20 blur-3xl" />
+    <div className="min-h-screen bg-[#121212] overflow-hidden relative">
+      {/* Subtle glow */}
+      <div className="pointer-events-none absolute inset-0">
+        <div 
+          className="absolute top-1/3 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[400px] rounded-full animate-glow-pulse"
+          style={{
+            background: "radial-gradient(ellipse, rgba(178, 204, 132, 0.06) 0%, transparent 70%)"
+          }}
+        />
       </div>
 
-      <div className="relative z-10 mx-auto flex min-h-[100dvh] max-w-7xl items-center justify-center px-6 py-16">
-        <div className="w-full max-w-lg">
-          <div className="mb-8 text-center">
-            <h1 className="title-gradient text-4xl font-semibold tracking-tight">AdOpt</h1>
-            <p className="mt-2 text-sm text-white/60">Futuristic AI-driven ad optimization</p>
+      <div className="relative z-10 flex items-center justify-center min-h-screen px-6 py-20">
+        <div className="w-full max-w-md">
+          {/* Logo */}
+          <div className="text-center mb-10 opacity-0 animate-fade-in" style={{ animationDelay: "0.1s", animationFillMode: "forwards" }}>
+            <h1 className="text-4xl font-serif bg-gradient-to-r from-[#b2cc84] to-[#d4e4b0] bg-clip-text text-transparent tracking-tight mb-2">AdOpt</h1>
+            <p className="text-sm text-white/50">AI-powered advertising optimization</p>
           </div>
 
-          <GlassCard className="p-8">
-            <div className="space-y-6">
-              <div>
-                <label htmlFor="email" className="text-sm text-white/80">Email</label>
-                <input
-                  id="email"
-                  type="email"
-                  placeholder="you@company.com"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  className="input mt-2"
-                />
-              </div>
+          {/* Login Card */}
+          <GlassCard 
+            variant="heavy" 
+            className="p-8 opacity-0 animate-fade-in"
+            style={{ animationDelay: "0.2s", animationFillMode: "forwards" }}
+          >
+            <form onSubmit={handleSubmit} className="space-y-6">
+              <Input
+                id="email"
+                label="Email"
+                type="email"
+                placeholder="you@company.com"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                required
+              />
 
-              <div>
-                <label htmlFor="password" className="text-sm text-white/80">Password</label>
-                <input
-                  id="password"
-                  type="password"
-                  placeholder="••••••••"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  className="input mt-2"
-                />
-              </div>
+              <Input
+                id="password"
+                label="Password"
+                type="password"
+                placeholder="••••••••"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                required
+              />
 
-              <div className="pt-2">
-                <Link href="/onboarding">
-                  <Button className="w-full">
-                    <span>Sign in</span>
-                  </Button>
-                </Link>
-              </div>
+              <Button type="submit" className="w-full">
+                Sign in
+              </Button>
+            </form>
+
+            <div className="mt-6 text-center">
+              <a href="#" className="text-sm text-white/50 hover:text-white/70 transition-colors">
+                Forgot password?
+              </a>
             </div>
           </GlassCard>
 
-          <p className="mt-6 text-center text-xs text-white/50">
-            By continuing, you agree to AdOpt’s Terms and Privacy Policy.
+          {/* Footer */}
+          <p 
+            className="mt-8 text-center text-xs text-white/40 opacity-0 animate-fade-in"
+            style={{ animationDelay: "0.4s", animationFillMode: "forwards" }}
+          >
+            By continuing, you agree to AdOpt's Terms and Privacy Policy.
           </p>
         </div>
       </div>
     </div>
   );
 }
-

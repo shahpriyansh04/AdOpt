@@ -1,55 +1,129 @@
+"use client";
+
+import { useState } from "react";
 import Link from "next/link";
-import { Megaphone, LineChart, Settings, User2 } from "lucide-react";
+import { usePathname } from "next/navigation";
+import Drawer, { DrawerItem, DrawerSeparator } from "@/components/ui/Drawer";
+import { 
+  LayoutGrid, 
+  Megaphone, 
+  LineChart, 
+  Settings, 
+  User2
+} from "lucide-react";
+
+const navItems = [
+  { href: "/dashboard", icon: LayoutGrid, label: "Home" },
+  { href: "/dashboard/campaign", icon: Megaphone, label: "Campaigns" },
+  { href: "/dashboard/metrics", icon: LineChart, label: "Metrics" },
+];
 
 export default function DashboardLayout({ children }) {
-    return (
-        <div className="min-h-screen flex relative">
-            {/* Background with gradient glow */}
-            <div className="fixed inset-0 bg-grid-glow pointer-events-none" />
-            
-            {/* Sidebar */}
-            <aside className="relative z-10 w-64 shrink-0 glass border-r border-white/10 p-6">
-                <div className="mb-6">
-                    <div className="title-gradient text-2xl font-extrabold tracking-tight">AdOpt</div>
-                    <div className="mt-1 text-xs text-white/60">Optimize. Create. Launch.</div>
-                </div>
-                <nav className="space-y-1">
-                    <Link
-                        href="/dashboard"
-                        className="flex items-center gap-2 rounded-xl px-3 py-2.5 text-sm bg-white/10 text-white font-medium shadow-sm hover:bg-white/15 transition-all"
-                    >
-                        <Megaphone className="h-4 w-4" />
-                        Ads
-                    </Link>
-                    <Link
-                        href="/dashboard/past-metrics"
-                        className="flex items-center gap-2 rounded-xl px-3 py-2.5 text-sm text-white/70 hover:bg-white/10 hover:text-white transition-all"
-                    >
-                        <LineChart className="h-4 w-4" />
-                        Past Metrics
-                    </Link>
-                    <Link
-                        href="/dashboard/settings"
-                        className="flex items-center gap-2 rounded-xl px-3 py-2.5 text-sm text-white/70 hover:bg-white/10 hover:text-white transition-all"
-                    >
-                        <Settings className="h-4 w-4" />
-                        Settings
-                    </Link>
-                    <Link
-                        href="/dashboard/profile"
-                        className="flex items-center gap-2 rounded-xl px-3 py-2.5 text-sm text-white/70 hover:bg-white/10 hover:text-white transition-all"
-                    >
-                        <User2 className="h-4 w-4" />
-                        Profile
-                    </Link>
-                </nav>
-                <div className="mt-6 rounded-xl glass border border-white/10 p-3 text-xs text-white/60">
-                    Tip: You can start from Ads and come back to others later.
-                </div>
-            </aside>
-            
-            {/* Main content */}
-            <main className="relative z-10 flex-1 min-h-screen">{children}</main>
+  const pathname = usePathname();
+  const [settingsOpen, setSettingsOpen] = useState(false);
+
+  // Check if we're on the editor page (full screen, no sidebar)
+  const isEditorPage = pathname.includes("/editor/");
+
+  if (isEditorPage) {
+    return <>{children}</>;
+  }
+
+  return (
+    <div className="min-h-screen flex bg-[#121212]">
+      {/* Sidebar */}
+      <aside className="w-64 shrink-0 border-r border-white/5 bg-[#1a1a1a]/50 backdrop-blur-sm flex flex-col">
+        <div className="p-6 flex-1">
+          {/* Logo */}
+          <Link href="/dashboard" className="block mb-8">
+            <h1 className="text-2xl font-serif bg-gradient-to-r from-[#b2cc84] to-[#d4e4b0] bg-clip-text text-transparent tracking-tight">AdOpt</h1>
+            <p className="text-xs text-white/40 mt-1">Optimize. Create. Launch.</p>
+          </Link>
+
+          {/* Navigation */}
+          <nav className="space-y-1">
+            {navItems.map((item) => {
+              const isActive = pathname === item.href;
+              const Icon = item.icon;
+              
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  className={`flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium transition-all ${
+                    isActive 
+                      ? "bg-white/10 text-white" 
+                      : "text-white/60 hover:bg-white/5 hover:text-white"
+                  }`}
+                >
+                  <Icon className="w-4 h-4 flex-shrink-0" />
+                  <span>{item.label}</span>
+                </Link>
+              );
+            })}
+          </nav>
+
+          {/* Divider */}
+          <div className="my-6 h-px bg-white/5" />
+
+          {/* Secondary Nav */}
+          <nav className="space-y-1">
+            <button
+              onClick={() => setSettingsOpen(true)}
+              className="w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium text-white/60 hover:bg-white/5 hover:text-white transition-all"
+            >
+              <Settings className="w-4 h-4 flex-shrink-0" />
+              <span>Settings</span>
+            </button>
+          </nav>
         </div>
-    );
+
+        {/* Bottom Tip */}
+        <div className="p-6 pt-0">
+          <div className="rounded-xl bg-white/5 p-4 border border-white/5">
+            <p className="text-xs text-white/50">
+              <span className="text-[#b2cc84]">Tip:</span> Start with campaigns to generate your first AI-powered ads.
+            </p>
+          </div>
+        </div>
+      </aside>
+
+      {/* Main Content */}
+      <main className="flex-1 min-h-screen overflow-auto">
+        {children}
+      </main>
+
+      {/* Settings Drawer */}
+      <Drawer 
+        isOpen={settingsOpen} 
+        onClose={() => setSettingsOpen(false)}
+        title="Settings"
+      >
+        <div className="space-y-1">
+          <DrawerItem>Account</DrawerItem>
+          <DrawerItem>Notifications</DrawerItem>
+          <DrawerItem>Billing</DrawerItem>
+          <DrawerItem>Integrations</DrawerItem>
+        </div>
+        
+        <DrawerSeparator />
+        
+        <div className="space-y-1">
+          <DrawerItem className="text-red-400 hover:text-red-300">Reset Data</DrawerItem>
+        </div>
+        
+        <DrawerSeparator />
+        
+        <div className="space-y-1">
+          <DrawerItem className="text-white/40 text-sm">Privacy Policy</DrawerItem>
+          <DrawerItem className="text-white/40 text-sm">Terms of Service</DrawerItem>
+          <DrawerItem className="text-white/40 text-sm">Help & Support</DrawerItem>
+        </div>
+
+        <div className="absolute bottom-6 left-6 right-6">
+          <p className="text-xs text-white/30 text-center">AdOpt v1.0.0</p>
+        </div>
+      </Drawer>
+    </div>
+  );
 }

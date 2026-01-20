@@ -1,136 +1,133 @@
 "use client";
 
-import GlassCard from "@/components/ui/GlassCard";
-import Button from "@/components/ui/Button";
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
+import Button from "@/components/ui/Button";
+import SuggestionCard from "@/components/ui/SuggestionCard";
+import { Sparkles, Search } from "lucide-react";
+
+const suggestions = [
+  {
+    id: 1,
+    title: "Summer Sale Campaign",
+    subtitle: "Boost conversions with seasonal offers",
+    image: "/api/proxy-image?url=https://images.unsplash.com/photo-1607082348824-0a96f2a4b9da?w=400",
+  },
+  {
+    id: 2,
+    title: "Brand Awareness",
+    subtitle: "Expand your reach to new audiences",
+    image: "/api/proxy-image?url=https://images.unsplash.com/photo-1557804506-669a67965ba0?w=400",
+  },
+  {
+    id: 3,
+    title: "Product Launch",
+    subtitle: "Create buzz for your new release",
+    image: "/api/proxy-image?url=https://images.unsplash.com/photo-1460925895917-afdab827c52f?w=400",
+  },
+];
 
 export default function DashboardPage() {
   const router = useRouter();
-  const [form, setForm] = useState({
-    brand: "",
-    product: "",
-    audience: "",
-    goal: "",
-    tone: "",
-  });
+  const [searchQuery, setSearchQuery] = useState("");
 
-  // Load brand name from localStorage if available
-  useEffect(() => {
-    const storedBrandName = localStorage.getItem("brandName");
-    if (storedBrandName) {
-      setForm((prev) => ({ ...prev, brand: storedBrandName }));
-    }
-  }, []);
-
-  function update(field) {
-    return (e) => setForm((f) => ({ ...f, [field]: e.target.value }));
-  }
-
-  function onSubmit(e) {
+  const handleSearch = (e) => {
     e.preventDefault();
-    // Store brand name in localStorage for use in ad creation
-    if (form.brand.trim()) {
-      localStorage.setItem("brandName", form.brand.trim());
+    if (searchQuery.trim()) {
+      router.push("/dashboard/campaign");
     }
-    router.push("/dashboard/new");
-  }
+  };
 
-  function onReset() {
-    setForm({ brand: "", product: "", audience: "", goal: "", tone: "" });
-  }
+  const handleSuggestionClick = (suggestion) => {
+    setSearchQuery(suggestion.title);
+    router.push("/dashboard/campaign");
+  };
+
+  const handleSuggest = () => {
+    const randomSuggestion = suggestions[Math.floor(Math.random() * suggestions.length)];
+    setSearchQuery(randomSuggestion.title);
+  };
 
   return (
-    <div className="relative min-h-[100dvh] bg-grid-glow px-6 py-12">
-      <div className="pointer-events-none absolute inset-0 opacity-40">
-        <div className="absolute -top-20 -left-20 h-[30rem] w-[30rem] rounded-full bg-gradient-to-tr from-cyan-400/20 via-indigo-500/20 to-fuchsia-500/20 blur-3xl" />
-        <div className="absolute -bottom-20 -right-20 h-[26rem] w-[26rem] rounded-full bg-gradient-to-tr from-fuchsia-500/20 via-indigo-500/20 to-cyan-400/20 blur-3xl" />
-      </div>
-
-      <div className="relative z-10 mx-auto max-w-6xl">
-        <header className="mb-10 flex items-center justify-between">
-          <div>
-            <h1 className="title-gradient text-3xl font-semibold tracking-tight">Campaign Input</h1>
-            <p className="mt-1 text-sm text-white/60">Define your campaign parameters for AI optimization</p>
-          </div>
-          <Button>
-            <span>Optimize</span>
-          </Button>
-        </header>
-
-        <GlassCard className="p-8">
-          <form onSubmit={onSubmit} className="grid grid-cols-1 gap-8 md:grid-cols-2">
-            <div className="md:col-span-1">
-              <label htmlFor="brand" className="text-sm text-white/80">Brand Name</label>
-              <input
-                id="brand"
-                className="input mt-2"
-                placeholder='e.g., "TechFlow", "GreenLeaf Organics"'
-                value={form.brand}
-                onChange={update("brand")}
-              />
-              <p className="helper">Your company or product brand identity</p>
-            </div>
-
-            <div className="md:col-span-1">
-              <label htmlFor="product" className="text-sm text-white/80">Product/Service</label>
-              <input
-                id="product"
-                className="input mt-2"
-                placeholder='e.g., "AI-powered project management tool"'
-                value={form.product}
-                onChange={update("product")}
-              />
-              <p className="helper">What you're advertising</p>
-            </div>
-
-            <div className="md:col-span-2">
-              <label htmlFor="audience" className="text-sm text-white/80">Target Audience</label>
-              <textarea
-                id="audience"
-                rows={4}
-                className="input mt-2 resize-y"
-                placeholder='e.g., "Tech-savvy professionals 25-40, seeking productivity tools"'
-                value={form.audience}
-                onChange={update("audience")}
-              />
-              <p className="helper">Demographics, interests, pain points</p>
-            </div>
-
-            <div className="md:col-span-1">
-              <label htmlFor="goal" className="text-sm text-white/80">Campaign Goal</label>
-              <input
-                id="goal"
-                className="input mt-2"
-                placeholder='e.g., "Increase conversions by 30%"'
-                value={form.goal}
-                onChange={update("goal")}
-              />
-              <p className="helper">Primary objective</p>
-            </div>
-
-            <div className="md:col-span-1">
-              <label htmlFor="tone" className="text-sm text-white/80">Tone & Style</label>
-              <input
-                id="tone"
-                className="input mt-2"
-                placeholder='e.g., "Professional & trustworthy"'
-                value={form.tone}
-                onChange={update("tone")}
-              />
-              <p className="helper">Voice of your ad</p>
-            </div>
-
-            <div className="md:col-span-2 flex items-center justify-end gap-3 pt-2">
-              <button type="button" onClick={onReset} className="rounded-xl border border-white/10 px-5 py-3 text-sm text-white/80 hover:bg-white/5 transition-colors">Reset</button>
-              <Button type="submit">
-                <span>Continue</span>
+    <div className="min-h-screen bg-[#121212]">
+      <div className="max-w-5xl mx-auto px-6 py-12">
+        {/* Header with Search */}
+        <div className="mb-16 pt-8">
+          <form onSubmit={handleSearch} className="relative">
+            <div className="flex items-center gap-4">
+              {/* Command-line style search input */}
+              <div className="flex-1 relative flex items-center">
+                <Search className="absolute left-0 w-5 h-5 text-white/30 pointer-events-none" />
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="What would you like to create today?"
+                  className="w-full py-5 pl-8 pr-4 bg-transparent border-0 border-b border-white/10 text-white text-xl placeholder:text-white/30 focus:outline-none focus:border-[rgba(178,204,132,0.5)] transition-colors"
+                />
+              </div>
+              
+              {/* Suggest Button */}
+              <Button 
+                type="button" 
+                variant="outline" 
+                onClick={handleSuggest}
+              >
+                <Sparkles className="w-4 h-4" />
+                <span>Suggest</span>
               </Button>
             </div>
           </form>
-        </GlassCard>
+        </div>
+
+        {/* Section Label */}
+        <div className="mb-8 opacity-0 animate-fade-in" style={{ animationDelay: "0.2s", animationFillMode: "forwards" }}>
+          <span className="text-xs font-medium uppercase tracking-[0.08em] text-white/50">Popular campaigns</span>
+        </div>
+
+        {/* Suggestion Cards */}
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+          {suggestions.map((suggestion, index) => (
+            <div 
+              key={suggestion.id}
+              className="opacity-0 animate-fade-in"
+              style={{ animationDelay: `${0.3 + index * 0.1}s`, animationFillMode: "forwards" }}
+            >
+              <SuggestionCard
+                title={suggestion.title}
+                subtitle={suggestion.subtitle}
+                backgroundImage={suggestion.image}
+                onClick={() => handleSuggestionClick(suggestion)}
+              />
+            </div>
+          ))}
+        </div>
+
+        {/* Quick Stats */}
+        <div className="mt-16 grid grid-cols-1 md:grid-cols-3 gap-6">
+          <div 
+            className="bg-[#2a2a2a] rounded-3xl p-6 opacity-0 animate-fade-in" 
+            style={{ animationDelay: "0.6s", animationFillMode: "forwards" }}
+          >
+            <span className="text-xs font-medium uppercase tracking-[0.08em] text-white/50">Active Campaigns</span>
+            <p className="text-4xl font-light text-white mt-3">3</p>
+          </div>
+          <div 
+            className="bg-[#2a2a2a] rounded-3xl p-6 opacity-0 animate-fade-in" 
+            style={{ animationDelay: "0.7s", animationFillMode: "forwards" }}
+          >
+            <span className="text-xs font-medium uppercase tracking-[0.08em] text-white/50">Total Reach</span>
+            <p className="text-4xl font-light text-white mt-3">24.5k</p>
+          </div>
+          <div 
+            className="bg-[#2a2a2a] rounded-3xl p-6 opacity-0 animate-fade-in" 
+            style={{ animationDelay: "0.8s", animationFillMode: "forwards" }}
+          >
+            <span className="text-xs font-medium uppercase tracking-[0.08em] text-white/50">Conversion Rate</span>
+            <p className="text-4xl font-light bg-gradient-to-r from-[#b2cc84] to-[#d4e4b0] bg-clip-text text-transparent mt-3">4.2%</p>
+          </div>
+        </div>
       </div>
     </div>
   );
 }
-

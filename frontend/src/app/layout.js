@@ -1,25 +1,31 @@
-import { Geist, Geist_Mono } from "next/font/google";
+import { Cormorant_Garamond, DM_Sans } from "next/font/google";
 import "./globals.css";
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
+const cormorant = Cormorant_Garamond({
+  variable: "--font-cormorant",
   subsets: ["latin"],
+  weight: ["300", "400", "500", "600", "700"],
+  display: "swap",
 });
 
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
+const dmSans = DM_Sans({
+  variable: "--font-dm-sans",
   subsets: ["latin"],
+  weight: ["400", "500", "600", "700"],
+  display: "swap",
 });
 
 export const metadata = {
-  title: "AdOpt — AI Ad Optimization Platform",
-  description: "Futuristic AI-powered ad optimization platform.",
+  title: "AdOpt — AI-Powered Ad Optimization",
+  description: "Transform your advertising with intelligent AI optimization. Create stunning campaigns that convert.",
 };
 
 export default function RootLayout({ children }) {
   return (
     <html lang="en" className="dark">
-      <body className={`${geistSans.variable} ${geistMono.variable} antialiased bg-background text-foreground`}>{children}</body>
+      <body className={`${cormorant.variable} ${dmSans.variable}`}>
+        {children}
+      </body>
     </html>
   );
 }
