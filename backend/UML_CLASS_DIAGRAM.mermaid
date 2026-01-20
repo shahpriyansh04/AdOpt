@@ -1,0 +1,64 @@
+classDiagram
+    class User {
+        +int id
+        +String email
+        +String password_hash
+        +String name
+        +DateTime created_at
+    }
+
+    class Ad {
+        +int id
+        +int user_id
+        +String brand
+        +String product
+        +String tone
+        +String headline
+        +String body
+        +String cta
+        +String image_url
+        +DateTime created_at
+    }
+
+    class AuthService {
+        +signup(email, password, name)
+        +login(email, password)
+        +issueToken(user)
+        +requireAuth(req, res, next)
+    }
+
+    class AdService {
+        +createAd(adParams)
+        +listAds()
+        +getAdById(id)
+        +getAdImage(id)
+    }
+
+    class Database {
+        -SQLite db
+        +initDb()
+        +getDb()
+    }
+
+    class N8nWorkflow {
+        -String webhookUrl
+        -String apiKey
+        +generateAd(brand, product, tone, audience)
+    }
+
+    class WebInterface {
+        +LoginPage
+        +DashboardPage
+        +CreateAdPage
+        +displayResults()
+    }
+
+    User "1" --o "*" Ad : creates
+    AuthService --> User : manages
+    AuthService --> Database : reads/writes
+    AdService --> Ad : manages
+    AdService --> Database : reads/writes
+    AdService --> N8nWorkflow : calls
+    WebInterface --> AuthService : uses
+    WebInterface --> AdService : uses
+

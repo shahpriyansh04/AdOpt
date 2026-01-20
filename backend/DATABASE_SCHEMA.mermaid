@@ -1,0 +1,49 @@
+erDiagram
+    users {
+        INTEGER id PK "AUTOINCREMENT"
+        TEXT email UK "NOT NULL, UNIQUE"
+        TEXT password_hash "NOT NULL"
+        TEXT name "NULLABLE"
+        TEXT role "DEFAULT 'user'"
+        DATETIME created_at "DEFAULT CURRENT_TIMESTAMP"
+    }
+    
+    campaigns {
+        INTEGER id PK "AUTOINCREMENT"
+        INTEGER user_id FK "NOT NULL"
+        TEXT name "NOT NULL"
+        TEXT description "NULLABLE"
+        TEXT status "DEFAULT 'draft'"
+        DECIMAL budget "NULLABLE"
+        DATETIME created_at "DEFAULT CURRENT_TIMESTAMP"
+    }
+    
+    ads {
+        INTEGER id PK "AUTOINCREMENT"
+        INTEGER user_id FK "NOT NULL"
+        INTEGER campaign_id FK "NULLABLE"
+        TEXT brand "NULLABLE"
+        TEXT product "NOT NULL"
+        TEXT tone "NULLABLE"
+        TEXT target_audience "NULLABLE"
+        TEXT headline "NULLABLE"
+        TEXT body "NULLABLE"
+        TEXT cta "NULLABLE"
+        TEXT image_url "NULLABLE"
+        TEXT status "DEFAULT 'draft'"
+        DATETIME created_at "DEFAULT CURRENT_TIMESTAMP"
+    }
+    
+    ad_analytics {
+        INTEGER id PK "AUTOINCREMENT"
+        INTEGER ad_id FK "NOT NULL"
+        INTEGER impressions "DEFAULT 0"
+        INTEGER clicks "DEFAULT 0"
+        DATE date "NOT NULL"
+        DATETIME updated_at "DEFAULT CURRENT_TIMESTAMP"
+    }
+
+    users ||--o{ campaigns : "owns"
+    users ||--o{ ads : "creates"
+    campaigns ||--o{ ads : "contains"
+    ads ||--o{ ad_analytics : "tracks"

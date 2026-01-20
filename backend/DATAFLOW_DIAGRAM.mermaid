@@ -1,0 +1,37 @@
+flowchart TB
+    subgraph External["External Entities"]
+        USER((User))
+        N8N((n8n AI Workflow))
+    end
+
+    subgraph Frontend["Frontend - Next.js"]
+        UI[Web Interface]
+    end
+
+    subgraph Backend["Backend - Express.js"]
+        AUTH[Authentication]
+        ADS[Ad Management]
+    end
+
+    subgraph DataStore["Data Store"]
+        DB[(SQLite Database)]
+    end
+
+    %% User Flow
+    USER -->|"Credentials"| UI
+    USER -->|"Ad Parameters"| UI
+    UI -->|"Login/Signup"| AUTH
+    UI -->|"Create/View Ads"| ADS
+
+    %% Auth Flow
+    AUTH -->|"Read/Write Users"| DB
+
+    %% Ad Creation Flow
+    ADS -->|"Ad Request"| N8N
+    N8N -->|"Generated Content"| ADS
+    ADS -->|"Store/Retrieve Ads"| DB
+
+    %% Response Flow
+    AUTH -->|"JWT Token"| UI
+    ADS -->|"Ad Data"| UI
+    UI -->|"Display Results"| USER
