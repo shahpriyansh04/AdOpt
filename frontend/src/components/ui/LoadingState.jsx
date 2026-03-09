@@ -23,7 +23,7 @@ export default function LoadingState({ messages = defaultMessages }) {
   return (
     <div className="flex flex-col items-center justify-center py-8">
       {/* Status Pill */}
-      <div className="inline-flex items-center justify-center px-4 py-2 rounded-full bg-[rgba(178,204,132,0.1)] border border-[rgba(178,204,132,0.4)] text-[#b2cc84] text-sm font-medium mb-8 animate-pulse">
+      <div className="inline-flex items-center justify-center px-4 py-2 rounded-full bg-[rgba(232,168,124,0.1)] border border-[rgba(232,168,124,0.4)] text-[#e8a87c] text-sm font-medium mb-8 animate-pulse">
         <span key={currentIndex} className="animate-fade-in">
           {messages[currentIndex]}...
         </span>
@@ -34,7 +34,7 @@ export default function LoadingState({ messages = defaultMessages }) {
         {[0, 1, 2].map((i) => (
           <div
             key={i}
-            className="absolute inset-0 rounded-2xl bg-gradient-to-br from-[#3a3a3a] to-[#2a2a2a] border border-white/5"
+            className="absolute inset-0 rounded-2xl bg-gradient-to-br from-[#252230] to-[#1c1924] border border-white/5"
             style={{
               transform: `rotate(${(i - 1) * 6}deg) translateY(${i * 6}px)`,
               zIndex: 3 - i,
@@ -44,7 +44,7 @@ export default function LoadingState({ messages = defaultMessages }) {
               <div 
                 className="absolute inset-0 rounded-2xl overflow-hidden"
                 style={{
-                  background: "linear-gradient(90deg, rgba(255,255,255,0) 0%, rgba(255,255,255,0.08) 50%, rgba(255,255,255,0) 100%)",
+                  background: "linear-gradient(90deg, rgba(255,255,255,0) 0%, rgba(232,168,124,0.08) 50%, rgba(255,255,255,0) 100%)",
                   backgroundSize: "200% 100%",
                   animation: "shimmer 2s infinite",
                 }}
@@ -59,7 +59,7 @@ export default function LoadingState({ messages = defaultMessages }) {
         {[0, 1, 2].map((i) => (
           <div
             key={i}
-            className="w-2 h-2 rounded-full bg-[#b2cc84]"
+            className="w-2 h-2 rounded-full bg-[#e8a87c]"
             style={{
               animation: "pulse 1.5s ease-in-out infinite",
               animationDelay: `${i * 0.2}s`,

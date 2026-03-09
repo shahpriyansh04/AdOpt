@@ -6,11 +6,15 @@ export default function Pill({
   className = "" 
 }) {
   const colorClasses = {
-    lime: "bg-transparent border border-[rgba(178,204,132,0.5)] text-[#b2cc84]",
-    blue: "bg-transparent border border-[rgba(96,165,250,0.5)] text-[#60a5fa]", 
-    purple: "bg-transparent border border-[rgba(167,139,250,0.5)] text-[#a78bfa]",
-    filled: "bg-[#2a2a2a] border-none text-white/80",
-    glow: "bg-[rgba(178,204,132,0.1)] border border-[rgba(178,204,132,0.4)] text-[#b2cc84] shadow-[0_0_20px_rgba(178,204,132,0.2)]",
+    amber: "bg-transparent border border-[rgba(232,168,124,0.5)] text-[#e8a87c]",
+    coral: "bg-transparent border border-[rgba(245,185,168,0.5)] text-[#f5b9a8]", 
+    lavender: "bg-transparent border border-[rgba(199,184,234,0.5)] text-[#c7b8ea]",
+    filled: "bg-[#252230] border-none text-white/80",
+    glow: "bg-[rgba(232,168,124,0.1)] border border-[rgba(232,168,124,0.4)] text-[#e8a87c] shadow-[0_0_20px_rgba(232,168,124,0.2)]",
+    // Aliases for backward compatibility
+    lime: "bg-transparent border border-[rgba(232,168,124,0.5)] text-[#e8a87c]",
+    blue: "bg-transparent border border-[rgba(199,184,234,0.5)] text-[#c7b8ea]",
+    purple: "bg-transparent border border-[rgba(245,185,168,0.5)] text-[#f5b9a8]",
   };
 
   return (

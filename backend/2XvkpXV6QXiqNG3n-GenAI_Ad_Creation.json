@@ -1,0 +1,311 @@
+{
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "generate-ad",
+        "responseMode": "lastNode",
+        "options": {}
+      },
+      "name": "Webhook Trigger",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 1,
+      "position": [
+        336,
+        272
+      ],
+      "webhookDescription": "Receives campaign context from backend",
+      "id": "8a27ed13-5d1d-4b3c-ac56-a675ad0ec07f",
+      "webhookId": "5695acb1-b9ca-402b-97a1-cfcc35ad9010"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "name": "Return Response",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [
+        1904,
+        384
+      ],
+      "id": "26d27a34-658b-4c28-8679-0ee0949edf2a",
+      "alwaysOutputData": true,
+      "retryOnFail": true
+    },
+    {
+      "parameters": {
+        "modelId": {
+          "__rl": true,
+          "value": "=models/gemini-flash-latest",
+          "mode": "id"
+        },
+        "messages": {
+          "values": [
+            {
+              "content": "=You are an expert marketing copywriter who writes short, persuasive, high-performing Meta (Facebook/Instagram) advertisements.\n\nUse ONLY the product and brand provided below. \nDo NOT invent or guess other products, companies, courses, or services. \nIf the product is unclear, write a generic coffee-themed ad using the same brand name.\n\nBrand: {{ $json.body.brand }}\nProduct: {{ $json.body.product }}\nTarget Audience: {{ $json.body.audience }}\nCampaign Goal: {{ $json.body.goal }}\nTone: {{ $json.body.tone }}\n\nWrite the ad in this exact JSON format:\n{\n  \"headline\": \"catchy headline (max 10 words)\",\n  \"body\": \"one-sentence persuasive body copy (max 25 words)\",\n  \"cta\": \"short call to action (1–3 words)\"\n}\n\nGuidelines:\n- The copy MUST clearly promote the product and brand given above.\n- Stay strictly on-topic (for example, if it’s coffee, write about coffee only).\n- Keep the tone and goal in mind.\n- Output only valid JSON, no explanations or extra text.\n\nExample:\n{\n  \"headline\": \"Wake Up Naturally with Omnify Coffee ☕\",\n  \"body\": \"Start your day strong with organic beans that boost focus and energy, naturally.\",\n  \"cta\": \"Shop Now\"\n}\n\nEvery time the workflow is triggered, generate a new and unique headline, body and CTA"
+            }
+          ]
+        },
+        "options": {
+          "maxOutputTokens": 300,
+          "temperature": 0.2
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.googleGemini",
+      "typeVersion": 1,
+      "position": [
+        800,
+        112
+      ],
+      "id": "9daf157b-3dea-434b-802b-9edd26e2a8a9",
+      "name": "Message a model1",
+      "retryOnFail": true,
+      "credentials": {
+        "googlePalmApi": {
+          "id": "n6h3lT63voV3xDoy",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const items = $input.all();\nconst flattenedItems = items.map(item => {\n  try {\n    // Try multiple possible response structures\n    let text = item?.json?.content?.parts?.[0]?.text || \n               item?.json?.text || \n               item?.json?.response || \n               item?.json?.message ||\n               (typeof item?.json === 'string' ? item.json : null);\n    \n    if (!text || typeof text !== 'string') {\n      throw new Error('No valid text found in response. Received: ' + JSON.stringify(item?.json));\n    }\n    \n    // Remove Markdown code blocks (handle various formats)\n    text = text\n      .replace(/^```[a-zA-Z]*\\n?/g, '')  // Remove opening code block\n      .replace(/```$/g, '')                // Remove closing code block\n      .replace(/```/g, '')                 // Remove any remaining backticks\n      .trim();\n    \n    // Try to extract JSON if there's extra text before/after\n    const jsonMatch = text.match(/\\{[\\s\\S]*\\}/);\n    if (jsonMatch) {\n      text = jsonMatch[0];\n    }\n    \n    // Validate that we have something to parse\n    if (!text || text.length < 2) {\n      throw new Error('Text too short to be valid JSON: ' + text);\n    }\n    \n    // Parse JSON with error handling\n    const parsedText = JSON.parse(text);\n    \n    // Validate required fields\n    if (!parsedText.headline || !parsedText.body || !parsedText.cta) {\n      throw new Error('Missing required fields in parsed JSON. Got: ' + JSON.stringify(parsedText));\n    }\n    \n    return { json: parsedText };\n  } catch (error) {\n    // Provide detailed error information\n    const rawData = item?.json?.content?.parts?.[0]?.text || item?.json || 'No data';\n    throw new Error(`Failed to parse JSON: ${error.message}. Raw response: ${typeof rawData === 'string' ? rawData.substring(0, 200) : JSON.stringify(rawData).substring(0, 200)}`);\n  }\n});\nreturn flattenedItems;"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1152,
+        176
+      ],
+      "id": "e3ec18bc-7807-416d-806e-3c746cc9f96a",
+      "name": "Flatten JSON",
+      "alwaysOutputData": true,
+      "retryOnFail": true
+    },
+    {
+      "parameters": {
+        "jsCode": "// Combine Webhook data (Input 1) and Ad Copy (Input 2)\nconst webhook = $items(\"Webhook Trigger\")[0].json;\nconst adcopy  = $items(\"Flatten JSON\")[0].json;\n\nreturn [\n  {\n    json: {\n      brand: webhook.body.brand,\n      product: webhook.body.product,\n      audience: webhook.body.audience,\n      goal: webhook.body.goal,\n      tone: webhook.body.tone,\n      headline: adcopy.headline,\n      body: adcopy.body,\n      cta: adcopy.cta\n    }\n  }\n];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        592,
+        464
+      ],
+      "id": "56006af1-eb2f-47f1-bb08-812e983ae073",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "resource": "image",
+        "modelId": {
+          "__rl": true,
+          "value": "models/gemini-2.5-flash-image-preview",
+          "mode": "list",
+          "cachedResultName": "models/gemini-2.5-flash-image-preview (Nano Banana)"
+        },
+        "prompt": "=A high-quality, ultra-realistic commercial advertisement image for {{ $json.brand }} and its product {{ $json.product }}.  \nTarget audience: {{ $json.audience }}.  \nTone: {{ $json.tone }}.  \nCampaign goal: {{ $json.goal }}.  \n\nShow a visually striking professional photoshoot scene with authentic lighting, natural depth, and lifelike textures.  \nStyle it like a cinematic Meta Ads campaign with premium composition and photorealistic detail.\n\nVisually express this ad concept:\n{{ $json.headline }} — {{ $json.body }} (CTA: {{ $json.cta }})\n\nRender it as a real-world advertisement suitable for social media marketing, 8K-quality, vivid lighting, and professional realism.\n",
+        "options": {
+          "sampleCount": 1,
+          "binaryPropertyOutput": "="
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.googleGemini",
+      "typeVersion": 1,
+      "position": [
+        896,
+        448
+      ],
+      "id": "9763fc7c-a807-47c9-bd77-ae614cd867e0",
+      "name": "Gemini Image",
+      "alwaysOutputData": true,
+      "credentials": {
+        "googlePalmApi": {
+          "id": "n6h3lT63voV3xDoy",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "combine",
+        "combineBy": "combineByPosition",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        1456,
+        384
+      ],
+      "id": "da0bb96a-3f42-4ff3-a3e3-701fc5a0c0d5",
+      "name": "Merge"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "// Get ad copy data (from the text/flattened JSON node)\nconst adCopy = $items(\"Flatten JSON\")[0].json;\n\n// Get Cloudinary upload response (from the HTTP Request node)\nconst cloudinary = $input.item.json;\n\n// Build final response\nreturn {\n  json: {\n    headline: adCopy.headline,\n    body: adCopy.body,\n    cta: adCopy.cta,\n    imageUrl: cloudinary.secure_url || \"\",\n  }\n};\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1696,
+        384
+      ],
+      "id": "b94bb96e-46b7-4765-82c3-89f7584f789b",
+      "name": "Code in JavaScript1"
+    },
+    {
+      "parameters": {
+        "operation": "uploadFile",
+        "file": "file",
+        "additionalFieldsFile": {
+          "upload_preset": "fyp_img"
+        }
+      },
+      "type": "n8n-nodes-cloudinary.cloudinary",
+      "typeVersion": 1,
+      "position": [
+        1200,
+        512
+      ],
+      "id": "51e8075f-c23e-4fac-9530-ccf76af0a060",
+      "name": "Upload an asset from file data",
+      "credentials": {
+        "cloudinaryApi": {
+          "id": "9mkI7yWmrl954lot",
+          "name": "Cloudinary account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "// Get the binary property name (e.g. 'image.png')\nconst binaryKeys = Object.keys($input.item.binary);\nconst originalKey = binaryKeys[0];\n\n// Rename it to 'file' for Cloudinary\nreturn {\n  json: $input.item.json,\n  binary: {\n    file: $input.item.binary[originalKey]\n  }\n};\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1024,
+        656
+      ],
+      "id": "60bf9af7-8a08-4d6c-b6ae-3f0136764d4c",
+      "name": "Code in JavaScript2"
+    }
+  ],
+  "connections": {
+    "Webhook Trigger": {
+      "main": [
+        [
+          {
+            "node": "Message a model1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Message a model1": {
+      "main": [
+        [
+          {
+            "node": "Flatten JSON",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Flatten JSON": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "Gemini Image",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gemini Image": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Merge": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript1": {
+      "main": [
+        [
+          {
+            "node": "Return Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Upload an asset from file data": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript2": {
+      "main": [
+        [
+          {
+            "node": "Upload an asset from file data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "89ac9af1725417a39129cf3d1b56a89217c61e68b7446ad692f4b801da74bcad"
+  }
+}

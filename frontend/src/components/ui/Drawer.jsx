@@ -38,7 +38,7 @@ export default function Drawer({
       
       {/* Drawer */}
       <div 
-        className={`fixed z-50 top-0 ${position === "right" ? "right-0" : "left-0"} h-full w-80 bg-[#1f1f1f] shadow-[-10px_0_40px_rgba(0,0,0,0.5)] transition-transform duration-300 ease-out ${
+        className={`fixed z-50 top-0 ${position === "right" ? "right-0" : "left-0"} h-full w-80 bg-[#171520] shadow-[-10px_0_40px_rgba(0,0,0,0.5)] transition-transform duration-300 ease-out ${
           isOpen 
             ? "translate-x-0" 
             : position === "right" ? "translate-x-full" : "-translate-x-full"

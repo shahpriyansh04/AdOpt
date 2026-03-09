@@ -1,17 +1,18 @@
-import { Cormorant_Garamond, DM_Sans } from "next/font/google";
+import { Libre_Baskerville, Outfit } from "next/font/google";
 import "./globals.css";
+import Providers from "@/components/Providers";
 
-const cormorant = Cormorant_Garamond({
-  variable: "--font-cormorant",
+const libreBaskerville = Libre_Baskerville({
+  variable: "--font-libre",
   subsets: ["latin"],
-  weight: ["300", "400", "500", "600", "700"],
+  weight: ["400", "700"],
   display: "swap",
 });
 
-const dmSans = DM_Sans({
-  variable: "--font-dm-sans",
+const outfit = Outfit({
+  variable: "--font-outfit",
   subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
+  weight: ["300", "400", "500", "600", "700"],
   display: "swap",
 });
 
@@ -23,8 +24,10 @@ export const metadata = {
 export default function RootLayout({ children }) {
   return (
     <html lang="en" className="dark">
-      <body className={`${cormorant.variable} ${dmSans.variable}`}>
-        {children}
+      <body className={`${libreBaskerville.variable} ${outfit.variable}`}>
+        <Providers>
+          {children}
+        </Providers>
       </body>
     </html>
   );

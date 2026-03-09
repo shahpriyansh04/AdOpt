@@ -21,11 +21,11 @@ const campaigns = [
 
 export default function MetricsPage() {
   return (
-    <div className="min-h-screen bg-[#121212] py-12 px-6">
+    <div className="min-h-screen bg-[#0f0d15] py-12 px-6">
       <div className="max-w-6xl mx-auto">
         {/* Header */}
         <div className="mb-10">
-          <h1 className="text-3xl font-serif text-white/90 mb-2">Performance Metrics</h1>
+          <h1 className="text-3xl font-serif text-[#faf6f1] mb-2">Performance Metrics</h1>
           <p className="text-sm text-white/50">Track your campaign performance across all channels.</p>
         </div>
 
@@ -34,7 +34,7 @@ export default function MetricsPage() {
           {metrics.map((metric, index) => (
             <div 
               key={metric.label}
-              className="bg-[#2a2a2a] rounded-3xl p-6 opacity-0 animate-fade-in"
+              className="bg-[#1c1924] rounded-3xl p-6 opacity-0 animate-fade-in"
               style={{ animationDelay: `${0.1 * index}s`, animationFillMode: "forwards" }}
             >
               <div className="flex flex-col h-full">
@@ -42,7 +42,7 @@ export default function MetricsPage() {
                 <div className="flex items-end justify-between mt-auto">
                   <span className="text-3xl font-light text-white">{metric.value}</span>
                   <div className={`flex items-center gap-1.5 text-sm ${
-                    metric.trend === "up" ? "text-[#b2cc84]" : 
+                    metric.trend === "up" ? "text-[#e8a87c]" : 
                     metric.trend === "down" ? "text-red-400" : "text-white/50"
                   }`}>
                     {metric.trend === "up" && <TrendingUp className="w-4 h-4" />}
@@ -58,7 +58,7 @@ export default function MetricsPage() {
 
         {/* Campaigns Table */}
         <div 
-          className="bg-[#2a2a2a] rounded-3xl p-6 opacity-0 animate-fade-in"
+          className="bg-[#1c1924] rounded-3xl p-6 opacity-0 animate-fade-in"
           style={{ animationDelay: "0.6s", animationFillMode: "forwards" }}
         >
           <h2 className="text-lg font-medium text-white mb-6">Campaign Performance</h2>
@@ -83,8 +83,8 @@ export default function MetricsPage() {
                     <td className="py-4 pr-4 text-white font-medium">{campaign.name}</td>
                     <td className="py-4 px-4">
                       <Pill color={
-                        campaign.status === "Active" ? "lime" : 
-                        campaign.status === "Paused" ? "blue" : "filled"
+                        campaign.status === "Active" ? "amber" : 
+                        campaign.status === "Paused" ? "lavender" : "filled"
                       }>
                         {campaign.status}
                       </Pill>

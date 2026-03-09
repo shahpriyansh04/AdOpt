@@ -20,7 +20,7 @@ export default function SuggestionCard({
           style={{ backgroundImage: `url(${backgroundImage})` }}
         />
       ) : (
-        <div className="absolute inset-0 bg-gradient-to-br from-[#2a2a2a] to-[#1a1a1a]" />
+        <div className="absolute inset-0 bg-gradient-to-br from-[#1c1924] to-[#171520]" />
       )}
       
       {/* Gradient Overlay */}

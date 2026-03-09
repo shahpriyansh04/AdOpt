@@ -1,8 +1,13 @@
 import { Router } from "express";
 import fetch from "node-fetch";
 import { getDb } from "../lib/db.js";
+import { requireAuth } from "../middleware/auth.js";
+import { hasCredits, deductCredits, getUserCredits } from "../services/credits.js";
 
 const router = Router();
+
+// Cost per ad generation
+const CREDITS_PER_AD = 1;
 
 router.get("/", (req, res) => {
     const db = getDb();
@@ -118,8 +123,10 @@ router.get("/:id/image", async (req, res) => {
     }
 });
 
-router.post("/create", async (req, res) => {
+router.post("/create", requireAuth, async (req, res) => {
     const db = getDb();
+    const userId = req.user.id;
+
     const {
         productName,
         aboutProduct,
@@ -136,6 +143,16 @@ router.post("/create", async (req, res) => {
         return res.status(400).json({ error: "productName and tone are required" });
     }
 
+    // Check if user has enough credits
+    if (!hasCredits(userId, CREDITS_PER_AD)) {
+        const currentCredits = getUserCredits(userId);
+        return res.status(402).json({
+            error: "Insufficient credits",
+            credits_required: CREDITS_PER_AD,
+            credits_available: currentCredits,
+        });
+    }
+
     const n8nUrl = process.env.N8N_GENERATE_AD_URL;
     if (!n8nUrl) return res.status(500).json({ error: "N8N_GENERATE_AD_URL not configured" });
 
@@ -148,16 +165,6 @@ router.post("/create", async (req, res) => {
     };
 
     try {
-        // Ensure an anonymous user exists for foreign key integrity
-        let anon = db.prepare("SELECT id FROM users WHERE email = ?").get("anonymous@local");
-        let anonUserId = anon?.id;
-        if (!anonUserId) {
-            const ins = db
-                .prepare("INSERT INTO users (email, password_hash, name) VALUES (?, ?, ?)")
-                .run("anonymous@local", "-", "Anonymous");
-            anonUserId = ins.lastInsertRowid;
-        }
-
         const headers = { "Content-Type": "application/json" };
         if (process.env.N8N_API_KEY) headers["X-N8N-API-KEY"] = process.env.N8N_API_KEY;
         const resp = await fetch(n8nUrl, {
@@ -202,7 +209,7 @@ router.post("/create", async (req, res) => {
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
             )
             .run(
-                anonUserId,
+                userId,
                 payload.brand,
                 productName,
                 aboutProduct || null,
@@ -219,13 +226,18 @@ router.post("/create", async (req, res) => {
                 JSON.stringify(data)
             );
 
+        // Deduct credit after successful ad generation
+        const adId = info.lastInsertRowid;
+        const remainingCredits = deductCredits(userId, CREDITS_PER_AD, String(adId), "Ad generation");
+
         return res.status(201).json({
-            id: info.lastInsertRowid,
+            id: adId,
             headline,
             body,
             cta,
             imageUrl,
             n8n: data,
+            credits_remaining: remainingCredits,
         });
     } catch (e) {
         console.error("/api/ads/create error:", e);

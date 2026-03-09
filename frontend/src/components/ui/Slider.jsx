@@ -33,7 +33,7 @@ const Slider = forwardRef(function Slider({
       <div className="relative h-2">
         <div className="absolute inset-0 rounded-full bg-white/10" />
         <div 
-          className="absolute left-0 top-0 h-full rounded-full bg-gradient-to-r from-[#6b7a4a] to-[#b2cc84]"
+          className="absolute left-0 top-0 h-full rounded-full bg-gradient-to-r from-[#c47f50] to-[#e8a87c]"
           style={{ width: `${percentage}%` }}
         />
         <input

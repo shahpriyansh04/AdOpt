@@ -24,11 +24,11 @@ export default function ProfilePage() {
   };
 
   return (
-    <div className="min-h-screen bg-[#121212] py-12 px-6">
+    <div className="min-h-screen bg-[#0f0d15] py-12 px-6">
       <div className="max-w-2xl mx-auto">
         {/* Header */}
         <div className="mb-10">
-          <h1 className="text-3xl font-serif text-white/90 mb-2">Profile</h1>
+          <h1 className="text-3xl font-serif text-[#faf6f1] mb-2">Profile</h1>
           <p className="text-sm text-white/50">Manage your account settings and preferences.</p>
         </div>
 
@@ -39,10 +39,10 @@ export default function ProfilePage() {
         >
           <div className="flex items-center gap-6">
             <div className="relative">
-              <div className="w-20 h-20 rounded-full bg-gradient-to-br from-[rgba(178,204,132,0.2)] to-[rgba(178,204,132,0.05)] flex items-center justify-center">
-                <User2 className="w-10 h-10 text-[#b2cc84]" />
+              <div className="w-20 h-20 rounded-full bg-gradient-to-br from-[rgba(232,168,124,0.2)] to-[rgba(232,168,124,0.05)] flex items-center justify-center">
+                <User2 className="w-10 h-10 text-[#e8a87c]" />
               </div>
-              <button className="absolute -bottom-1 -right-1 w-8 h-8 rounded-full bg-[#2a2a2a] border border-white/10 flex items-center justify-center hover:bg-white/10 transition-colors">
+              <button className="absolute -bottom-1 -right-1 w-8 h-8 rounded-full bg-[#1c1924] border border-white/10 flex items-center justify-center hover:bg-white/10 transition-colors">
                 <Camera className="w-4 h-4 text-white/60" />
               </button>
             </div>
@@ -50,7 +50,7 @@ export default function ProfilePage() {
               <h2 className="text-xl font-medium text-white">{profile.name}</h2>
               <p className="text-sm text-white/50">{profile.email}</p>
               <div className="flex gap-2 mt-2">
-                <Pill color="lime">Pro Plan</Pill>
+                <Pill color="amber">Pro Plan</Pill>
                 <Pill color="filled">Verified</Pill>
               </div>
             </div>

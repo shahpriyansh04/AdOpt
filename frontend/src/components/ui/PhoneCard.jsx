@@ -15,7 +15,7 @@ export default function PhoneCard({
   if (isGhost) {
     return (
       <div 
-        className={`rounded-3xl border-2 border-dashed border-white/15 bg-transparent flex items-center justify-center cursor-pointer transition-all hover:border-[rgba(178,204,132,0.4)] hover:bg-[rgba(178,204,132,0.05)] ${className}`}
+        className={`rounded-3xl border-2 border-dashed border-white/15 bg-transparent flex items-center justify-center cursor-pointer transition-all hover:border-[rgba(232,168,124,0.4)] hover:bg-[rgba(232,168,124,0.05)] ${className}`}
         style={{ aspectRatio: "9/16" }}
         onClick={onClick}
       >
@@ -31,7 +31,7 @@ export default function PhoneCard({
 
   return (
     <div 
-      className={`rounded-3xl overflow-hidden bg-[#2a2a2a] cursor-pointer group shadow-[0_8px_32px_rgba(0,0,0,0.3)] transition-all hover:translate-y-[-8px] hover:shadow-[0_16px_48px_rgba(0,0,0,0.4)] ${className}`}
+      className={`rounded-3xl overflow-hidden bg-[#1c1924] cursor-pointer group shadow-[0_8px_32px_rgba(0,0,0,0.3)] transition-all hover:translate-y-[-8px] hover:shadow-[0_16px_48px_rgba(0,0,0,0.4)] ${className}`}
       style={{ aspectRatio: "9/16" }}
       onClick={onClick}
     >

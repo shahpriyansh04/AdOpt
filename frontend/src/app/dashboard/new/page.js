@@ -40,8 +40,8 @@ export default function NewAdPage() {
 
   if (isLoading) {
     return (
-      <div className="min-h-screen bg-[#121212] flex items-center justify-center">
-        <div className="glass-heavy rounded-3xl p-12 w-full max-w-lg">
+      <div className="min-h-screen bg-[#0f0d15] flex items-center justify-center">
+        <div className="bg-[rgba(15,13,21,0.85)] backdrop-blur-2xl rounded-3xl p-12 w-full max-w-lg border border-[rgba(250,246,241,0.08)]">
           <LoadingState 
             messages={[
               "Analyzing your brand",
@@ -57,11 +57,11 @@ export default function NewAdPage() {
   }
 
   return (
-    <div className="min-h-screen bg-[#121212] py-12 px-6">
+    <div className="min-h-screen bg-[#0f0d15] py-12 px-6">
       <div className="max-w-4xl mx-auto">
         {/* Header */}
         <div className="mb-10">
-          <h1 className="text-3xl font-serif text-white/90 mb-2">Create New Ad</h1>
+          <h1 className="text-3xl font-serif text-[#faf6f1] mb-2">Create New Ad</h1>
           <p className="text-sm text-white/50">Tell us about your product and we'll generate stunning ad creatives.</p>
         </div>
 
@@ -92,7 +92,7 @@ export default function NewAdPage() {
                 value={form.aboutProduct}
                 onChange={updateField("aboutProduct")}
                 placeholder="Briefly describe the product, audience, differentiators..."
-                className="w-full py-4 px-5 rounded-2xl bg-[rgba(255,255,255,0.03)] border border-[rgba(255,255,255,0.08)] text-[#f5f5f5] text-base placeholder:text-white/35 min-h-28 resize-none transition-all duration-300 focus:outline-none focus:border-[rgba(178,204,132,0.4)]"
+                className="w-full py-4 px-5 rounded-2xl bg-[rgba(250,246,241,0.03)] border border-[rgba(250,246,241,0.08)] text-[#faf6f1] text-base placeholder:text-white/35 min-h-28 resize-none transition-all duration-300 focus:outline-none focus:border-[rgba(232,168,124,0.4)]"
                 required
               />
             </div>
@@ -121,8 +121,8 @@ export default function NewAdPage() {
                       onClick={() => setForm(prev => ({ ...prev, tone }))}
                       className={`inline-flex items-center justify-center px-4 py-2 rounded-full text-sm font-medium transition-all ${
                         form.tone === tone 
-                          ? "bg-[rgba(178,204,132,0.2)] border border-[rgba(178,204,132,0.5)] text-[#b2cc84]" 
-                          : "bg-[#2a2a2a] text-white/70 hover:bg-white/10"
+                          ? "bg-[rgba(232,168,124,0.2)] border border-[rgba(232,168,124,0.5)] text-[#e8a87c]" 
+                          : "bg-[#252230] text-white/70 hover:bg-white/10"
                       }`}
                     >
                       {tone}
@@ -142,8 +142,8 @@ export default function NewAdPage() {
                       onClick={() => setForm(prev => ({ ...prev, optimizeFor: opt }))}
                       className={`inline-flex items-center justify-center px-4 py-2 rounded-full text-sm font-medium transition-all ${
                         form.optimizeFor === opt 
-                          ? "bg-[rgba(178,204,132,0.2)] border border-[rgba(178,204,132,0.5)] text-[#b2cc84]" 
-                          : "bg-[#2a2a2a] text-white/70 hover:bg-white/10"
+                          ? "bg-[rgba(232,168,124,0.2)] border border-[rgba(232,168,124,0.5)] text-[#e8a87c]" 
+                          : "bg-[#252230] text-white/70 hover:bg-white/10"
                       }`}
                     >
                       {opt}
@@ -164,7 +164,7 @@ export default function NewAdPage() {
                   type="button"
                   onClick={() => setForm(prev => ({ ...prev, includeCta: !prev.includeCta }))}
                   className={`relative w-12 h-6 rounded-full transition-colors ${
-                    form.includeCta ? "bg-[#b2cc84]" : "bg-white/10"
+                    form.includeCta ? "bg-[#e8a87c]" : "bg-white/10"
                   }`}
                 >
                   <div 
