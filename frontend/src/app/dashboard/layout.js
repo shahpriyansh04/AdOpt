@@ -31,9 +31,6 @@ const navItems = [
   { href: "/dashboard/credits", icon: Coins, label: "Credits" },
 ];
 
-// Pages that already have the new look. The rest render inside `.legacy`.
-const REDESIGNED = [/^\/dashboard\/campaign\/[^/]+$/];
-
 const navItemStyle = "w-full flex items-center gap-3 min-h-11 md:min-h-10 px-3 text-[14.5px] font-medium transition-colors";
 const navItemIdle = "text-[#465048] hover:bg-hover hover:text-ink";
 
@@ -105,10 +102,8 @@ function DashboardShell({ children }) {
   }
 
   if (isEditorPage) {
-    return <div className="legacy">{children}</div>;
+    return <div style={bandStyle(colors)}>{children}</div>;
   }
-
-  const isRedesigned = REDESIGNED.some((route) => route.test(pathname));
 
   return (
     <div className="min-h-screen md:flex" style={bandStyle(colors)}>
@@ -183,7 +178,7 @@ function DashboardShell({ children }) {
         </div>
       </aside>
 
-      <main className={`flex-1 min-w-0 min-h-screen ${isRedesigned ? "" : "legacy"}`}>
+      <main className="flex-1 min-w-0 min-h-screen">
         {children}
       </main>
 
@@ -223,7 +218,7 @@ function DashboardShell({ children }) {
           Your brand DNA, campaigns and creatives will be deleted. Your account and credits stay. This cannot be undone.
         </p>
         {resetError && <Notice className="mb-4">{resetError}</Notice>}
-        <Button className="w-full" onClick={handleReset}>Delete and start over</Button>
+        <Button variant="danger" className="w-full" onClick={handleReset}>Delete and start over</Button>
       </Modal>
     </div>
   );

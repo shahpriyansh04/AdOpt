@@ -3,12 +3,8 @@
 import { useState } from "react";
 import { ChevronDown, Eye, EyeOff } from "lucide-react";
 
-export function Accordion({ children, className = "" }) {
-  return (
-    <div className={`space-y-3 ${className}`}>
-      {children}
-    </div>
-  );
+export function Accordion({ children }) {
+  return <div className="divide-y divide-line">{children}</div>;
 }
 
 export function AccordionItem({ 
@@ -17,54 +13,42 @@ export function AccordionItem({
   defaultOpen = false,
   showVisibilityToggle = false,
   isVisible = true,
-  onVisibilityChange,
-  className = "" 
+  onVisibilityChange
 }) {
   const [isOpen, setIsOpen] = useState(defaultOpen);
+  const Icon = isVisible ? Eye : EyeOff;
 
   return (
-    <div className={`rounded-xl bg-white/5 overflow-hidden ${className}`}>
-      {/* Header */}
-      <div className="flex items-center justify-between px-4 py-3">
+    <section>
+      <div className="flex items-center px-3">
         <button
           onClick={() => setIsOpen(!isOpen)}
           aria-expanded={isOpen}
-          className="flex-1 flex items-center gap-3 text-left text-white/80 hover:text-white transition-colors"
+          className="flex-1 flex items-center gap-3 min-h-14 px-3 text-left font-medium"
         >
           <ChevronDown 
-            className={`w-4 h-4 flex-shrink-0 transition-transform duration-200 ${isOpen ? "rotate-180" : ""}`}
+            className={`w-4 h-4 shrink-0 transition-transform duration-200 ${isOpen ? "rotate-180" : ""}`}
+            strokeWidth={1.6}
           />
-          <span className="text-sm font-medium">{title}</span>
+          {title}
         </button>
         
         {showVisibilityToggle && (
           <button
-            onClick={(e) => {
-              e.stopPropagation();
-              onVisibilityChange?.(!isVisible);
-            }}
+            onClick={() => onVisibilityChange?.(!isVisible)}
             aria-label={`${isVisible ? "Hide" : "Show"} ${title.toLowerCase()}`}
-            className="p-2 rounded-lg hover:bg-white/5 transition-colors ml-2"
+            className={`p-3 hover:bg-hover transition-colors ${isVisible ? "" : "text-ink-soft"}`}
           >
-            {isVisible ? (
-              <Eye className="w-4 h-4 text-white/60" />
-            ) : (
-              <EyeOff className="w-4 h-4 text-white/40" />
-            )}
+            <Icon className="w-[18px] h-[18px]" strokeWidth={1.6} />
           </button>
         )}
       </div>
       
-      {/* Content */}
-      <div 
-        className={`overflow-hidden transition-all duration-300 ${
-          isOpen ? "max-h-96 opacity-100" : "max-h-0 opacity-0 invisible"
-        }`}
-      >
-        <div className="px-4 pb-4">
-          {children}
+      <div className={`grid transition-[grid-template-rows,visibility] duration-250 ease-out ${isOpen ? "grid-rows-[1fr]" : "grid-rows-[0fr] invisible"}`}>
+        <div className="overflow-hidden">
+          <div className="px-6 pt-1 pb-6">{children}</div>
         </div>
       </div>
-    </div>
+    </section>
   );
 }

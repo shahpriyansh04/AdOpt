@@ -1,14 +1,8 @@
 @import "tailwindcss";
-@import "tw-animate-css";
-
-@custom-variant dark (&:is(.dark *));
 
 /* ═══════════════════════════════════════════════════════════════════════════
    AdOpt design tokens: quiet grey page, dark ink, square corners. The only
    other colour is --band, taken from the signed-in brand (lib/brandColor.js).
-
-   Pages that still have the old dark look sit inside `.legacy`, which gives the
-   same tokens their old values. Remove it when the last page has moved.
    ═══════════════════════════════════════════════════════════════════════════ */
 
 @theme inline {
@@ -31,19 +25,7 @@
   --color-band: var(--band);
   --color-band-tint: var(--band-tint);
   --color-band-ink: var(--band-ink);
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --radius-control: var(--control-radius);
-  --radius-panel: var(--panel-radius);
-  --font-serif: var(--font-libre);
   --font-sans: var(--font-ui);
-  --font-ad: var(--font-young-serif);
-  --radius-sm: 8px;
-  --radius-md: 12px;
-  --radius-lg: 16px;
-  --radius-xl: 20px;
-  --radius-2xl: 24px;
-  --radius-full: 9999px;
 }
 
 :root {
@@ -69,39 +51,6 @@
   --band: #aeb3ab;
   --band-tint: #cacdc9;
   --band-ink: #1e241f;
-  --control-radius: 0px;
-  --panel-radius: 0px;
-
-  /* Old look, read by the pages inside .legacy */
-  --background: #0f0d15;
-  --foreground: #faf6f1;
-}
-
-.legacy {
-  --font-ui: var(--font-outfit), system-ui, sans-serif;
-  --surface: #0f0d15;
-  --raised: #171520;
-  --ink: #faf6f1;
-  --ink-soft: rgba(250, 246, 241, 0.6);
-  --line: rgba(250, 246, 241, 0.08);
-  --line-strong: rgba(250, 246, 241, 0.3);
-  --solid: #e8a87c;
-  --solid-hover: #f0b88a;
-  --on-solid: #0f0d15;
-  --hover: rgba(250, 246, 241, 0.06);
-  --danger: #f08a8a;
-  --danger-soft: #2b1a22;
-  --success: #7fd29a;
-  --success-soft: #17281f;
-  --selection: rgba(232, 168, 124, 0.3);
-  --control-radius: 9999px;
-  --panel-radius: 24px;
-
-  min-height: 100vh;
-  overflow: auto;
-  background: var(--background);
-  color: var(--foreground);
-  font-family: var(--font-ui);
 }
 
 /* ═══════════════════════════════════════════════════════════════════════════
@@ -128,70 +77,43 @@
     text-wrap: balance;
   }
 
-  .legacy :is(h1, h2, h3, h4, h5, h6) {
-    font-family: var(--font-libre), Georgia, serif;
-    font-weight: 400;
-    letter-spacing: -0.01em;
-  }
-
   button:not(:disabled), [role="button"], select {
     cursor: pointer;
   }
 }
 
 /* ═══════════════════════════════════════════════════════════════════════════
-   Animations
+   Range input
    ═══════════════════════════════════════════════════════════════════════════ */
 
-@keyframes glow-pulse {
-  0%, 100% {
-    opacity: 0.5;
-    filter: blur(40px);
-  }
-  50% {
-    opacity: 0.8;
-    filter: blur(50px);
-  }
+.slider {
+  display: block;
+  width: 100%;
+  height: 28px;
+  margin-top: 4px;
+  appearance: none;
+  background: linear-gradient(to right, var(--ink) var(--filled), var(--line-strong) var(--filled)) center / 100% 2px no-repeat;
+  cursor: pointer;
 }
 
-@keyframes fade-in {
-  from {
-    opacity: 0;
-    transform: translateY(10px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
+.slider::-webkit-slider-thumb {
+  appearance: none;
+  width: 14px;
+  height: 22px;
+  background: var(--ink);
 }
 
-@keyframes scale-in {
-  from {
-    opacity: 0;
-    transform: scale(0.95);
-  }
-  to {
-    opacity: 1;
-    transform: scale(1);
-  }
+.slider::-moz-range-thumb {
+  width: 14px;
+  height: 22px;
+  border: 0;
+  border-radius: 0;
+  background: var(--ink);
 }
 
-@keyframes shimmer {
-  0% {
-    background-position: -200% center;
-  }
-  100% {
-    background-position: 200% center;
-  }
-}
-
-.animate-fade-in {
-  animation: fade-in 0.5s ease-out forwards;
-}
-
-.animate-scale-in {
-  animation: scale-in 0.3s ease-out forwards;
-}
+/* ═══════════════════════════════════════════════════════════════════════════
+   Dialogs
+   ═══════════════════════════════════════════════════════════════════════════ */
 
 .animate-overlay {
   animation: overlay-in 0.2s ease-out;
@@ -231,10 +153,6 @@
 :focus-visible {
   outline: 2px solid var(--ink);
   outline-offset: 2px;
-}
-
-.legacy :focus-visible {
-  outline-color: rgba(232, 168, 124, 0.5);
 }
 
 @media (prefers-reduced-motion: reduce) {

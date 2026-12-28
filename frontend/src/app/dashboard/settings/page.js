@@ -2,10 +2,9 @@
 
 import { useEffect, useState } from "react";
 import Button from "@/components/ui/Button";
-import GlassCard from "@/components/ui/GlassCard";
 import Input from "@/components/ui/Input";
 import Notice from "@/components/ui/Notice";
-import Pill from "@/components/ui/Pill";
+import { Band, FormSection, PageHeader } from "@/components/ui/Page";
 import { apiJson, clearGeminiKey, getGeminiKey, saveGeminiKey } from "@/lib/api";
 
 const MODES = {
@@ -67,37 +66,42 @@ export default function IntegrationsPage() {
   };
 
   return (
-    <div className="max-w-2xl mx-auto px-6 py-12 space-y-6">
-      <h1 className="text-3xl font-serif text-[#faf6f1]">Integrations</h1>
+    <div className="pb-16">
+      <PageHeader title="Integrations" />
+      <Band className="gap-x-6">
+        {mode && (
+          <>
+            <span className="font-semibold">{MODES[mode].label}</span>
+            <span className="flex-1 basis-72">{MODES[mode].text}</span>
+          </>
+        )}
+      </Band>
 
-      <GlassCard>
-        <div className="flex items-center justify-between gap-4 mb-2">
-          <h2 className="text-lg font-medium text-white">Gemini API key</h2>
-          {mode && <Pill color={mode === "demo" ? "lavender" : "amber"}>{MODES[mode].label}</Pill>}
-        </div>
-        <p className="text-sm text-white/50 mb-6">
-          {mode && MODES[mode].text} The key stays in this browser and is sent only with your own requests. We never store it.
-        </p>
-
-        <form onSubmit={handleSave} className="space-y-4">
-          <Input
-            label="API key"
-            type="password"
-            autoComplete="off"
-            placeholder={savedKey ? `Saved, ends in ${savedKey.slice(-4)}` : "Paste your key"}
-            value={value}
-            onChange={(e) => setValue(e.target.value)}
-          />
-          <div className="flex flex-wrap gap-3">
-            <Button type="submit" disabled={!value.trim()}>Save key</Button>
-            <Button type="button" variant="outline" onClick={check} disabled={!savedKey || checking}>
-              {checking ? "Checking..." : "Check key"}
-            </Button>
-            <Button type="button" variant="outline" onClick={clear} disabled={!savedKey}>Remove key</Button>
-          </div>
-        </form>
-        {notice && <Notice tone={notice.tone} className="mt-4">{notice.text}</Notice>}
-      </GlassCard>
+      <div className="px-5 md:px-12 max-w-[1000px]">
+        <FormSection title="Gemini API key">
+          <p className="mb-6 max-w-[60ch] text-[15px] text-ink-soft">
+            The key stays in this browser and is sent only with your own requests. We never store it.
+          </p>
+          <form onSubmit={handleSave} className="space-y-5">
+            <Input
+              label="API key"
+              type="password"
+              autoComplete="off"
+              placeholder={savedKey ? `Saved, ends in ${savedKey.slice(-4)}` : "Paste your key"}
+              value={value}
+              onChange={(e) => setValue(e.target.value)}
+            />
+            <div className="flex flex-wrap gap-3">
+              <Button type="submit" disabled={!value.trim()}>Save key</Button>
+              <Button type="button" variant="outline" onClick={check} disabled={!savedKey || checking}>
+                {checking ? "Checking..." : "Check key"}
+              </Button>
+              <Button type="button" variant="outline" onClick={clear} disabled={!savedKey}>Remove key</Button>
+            </div>
+          </form>
+          {notice && <Notice tone={notice.tone} className="mt-5">{notice.text}</Notice>}
+        </FormSection>
+      </div>
     </div>
   );
 }

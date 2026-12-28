@@ -42,7 +42,7 @@ export default function Drawer({
           <button
             onClick={onClose}
             aria-label="Close"
-            className="-mr-2.5 p-2.5 rounded-control text-ink-soft hover:bg-hover hover:text-ink transition-colors"
+            className="-mr-2.5 p-2.5 text-ink-soft hover:bg-hover hover:text-ink transition-colors"
           >
             <X className="w-5 h-5" strokeWidth={1.6} />
           </button>
@@ -62,7 +62,7 @@ export function DrawerItem({ children, onClick, tone = "default" }) {
   return (
     <button
       onClick={onClick}
-      className={`-mx-3 w-[calc(100%+1.5rem)] px-3 py-2.5 text-left rounded-control hover:bg-hover transition-colors ${tones[tone]}`}
+      className={`-mx-3 w-[calc(100%+1.5rem)] px-3 py-2.5 text-left hover:bg-hover transition-colors ${tones[tone]}`}
     >
       {children}
     </button>

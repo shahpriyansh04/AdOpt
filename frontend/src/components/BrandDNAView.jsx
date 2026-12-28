@@ -3,8 +3,13 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import Pill from "@/components/ui/Pill";
+import { Check, Loader2 } from "lucide-react";
+import Button from "@/components/ui/Button";
 import DemoBadge from "@/components/ui/DemoBadge";
+import { fieldStyle } from "@/components/ui/Input";
+import Modal from "@/components/ui/Modal";
+import Notice from "@/components/ui/Notice";
+import { Band, PageHeader } from "@/components/ui/Page";
 import { useAuth } from "@/contexts/AuthContext";
 import { apiFetch, getGeminiKey, proxiedImage } from "@/lib/api";
 
@@ -311,21 +316,16 @@ export default function BrandDNAView() {
     };
   }, []);
 
-  // Loading states
-  if (authLoading) {
+  if (authLoading || loading) {
     return (
-      <div className="min-h-screen bg-[#0f0d15] flex items-center justify-center">
-        <div className="text-white/50">Loading...</div>
-      </div>
-    );
-  }
-
-  if (loading) {
-    return (
-      <div className="min-h-screen bg-[#0f0d15] flex items-center justify-center">
-        <div className="text-center">
-          <div className="w-12 h-12 border-2 border-[#e8a87c] border-t-transparent rounded-full animate-spin mx-auto mb-4" />
-          <p className="text-white/50">Loading brand data...</p>
+      <div role="status" aria-label="Loading brand data...">
+        <div className="px-5 md:px-12 min-h-[136px] flex items-center">
+          <div className="h-8 w-64 bg-rail animate-pulse" />
+        </div>
+        <div className="h-[52px] bg-band" />
+        <div className="px-5 md:px-12 grid lg:grid-cols-2 gap-x-12">
+          <div className="aspect-[4/3] bg-rail animate-pulse" />
+          <div className="mt-12 h-9 w-2/3 bg-rail animate-pulse" />
         </div>
       </div>
     );
@@ -333,712 +333,330 @@ export default function BrandDNAView() {
 
   if (error && !brandData) {
     return (
-      <div className="min-h-screen bg-[#0f0d15] flex items-center justify-center">
-        <div className="text-center max-w-md">
-          <p className="text-[#e8a87c] mb-4">{error}</p>
-          <button
-            onClick={() => router.push("/onboarding")}
-            className="inline-flex items-center justify-center rounded-2xl px-5 py-3 text-sm font-medium bg-gradient-to-r from-[#e8a87c] to-[#f5c9a8] text-[#0f0d15] hover:opacity-95 transition-opacity"
-          >
-            Start Onboarding
-          </button>
-        </div>
+      <div className="min-h-[70vh] px-6 flex flex-col items-center justify-center text-center">
+        <p role="alert" className="max-w-md text-xl font-medium mb-6">{error}</p>
+        <Button onClick={() => router.push("/onboarding")}>Start Onboarding</Button>
       </div>
     );
   }
 
-  // Get active DNA data based on tab
-  const getActiveDna = () => {
-    if (activeTab === "overall" && brandData?.overall) {
-      return {
-        summary: brandData.overall.summary,
-        tagline: brandData.overall.tagline,
-        tone: brandData.overall.tone,
-        values: brandData.overall.values,
-        aesthetic: brandData.overall.aesthetic,
-        sources: brandData.overall.sources,
-      };
-    } else if (activeTab === "instagram" && brandData?.instagram) {
-      return {
-        summary: brandData.instagram.summary,
-        tagline: brandData.instagram.tagline,
-        tone: brandData.instagram.tone,
-        values: brandData.instagram.values,
-        aesthetic: brandData.instagram.aesthetic,
-        topics: brandData.instagram.topics,
-        posts: brandData.instagram.posts,
-        username: brandData.instagram.username,
-      };
-    } else {
-      return brandData?.website || {};
-    }
-  };
+  const website = brandData?.website || {};
+  const instagram = brandData?.instagram;
+  const overall = brandData?.overall;
+  const isDemo = brandData?.isDemo || instagram?.demo;
 
-  const activeDna = getActiveDna();
-  const websiteDna = brandData?.website || {};
-  const hasInstagram = !!brandData?.instagram;
-  const hasOverall = !!brandData?.overall;
+  const tabs = [
+    { id: "overall", label: "Overall DNA", ready: !!overall },
+    { id: "website", label: "Website" },
+    { id: "instagram", label: "Instagram", ready: !!instagram },
+  ];
 
   return (
-    <div className="min-h-screen bg-[#0f0d15]">
-      <div className="max-w-5xl mx-auto px-6 py-12">
-        {/* Header */}
-        <div
-          className="text-center mb-8 opacity-0 animate-fade-in"
-          style={{ animationDelay: "0.1s", animationFillMode: "forwards" }}
-        >
-          <h1 className="text-4xl font-serif text-[#faf6f1] mb-3">Your Brand DNA</h1>
-          <p className="text-sm text-white/50">
-            {websiteDna?.meta?.title
-              ? `Analysis of ${websiteDna.meta.title}`
-              : "We've analyzed your brand. Here's what we found."}
+    <div className="pb-16">
+      <PageHeader
+        title="Your Brand DNA"
+        description={website.meta?.title ? `Analysis of ${website.meta.title}` : "We've analyzed your brand. Here's what we found."}
+      >
+        {isDemo && (
+          <p className="mt-3 text-sm text-ink-soft">
+            <DemoBadge className="mr-2.5">Demo analysis</DemoBadge>
+            {activeTab === "website"
+              ? "Colors, fonts and images come from your site. The written analysis is simulated."
+              : "Instagram posts and the written analysis are simulated from your website."}{" "}
+            <Link
+              href={getGeminiKey() ? "/onboarding?restart=1" : "/dashboard/settings"}
+              className="whitespace-nowrap text-ink font-medium underline underline-offset-4 decoration-line-strong hover:decoration-ink"
+            >
+              {getGeminiKey() ? "Analyze again with your key" : "Add an API key"}
+            </Link>
           </p>
-          {(brandData?.isDemo || brandData?.instagram?.demo) && (
-            <p className="mt-4 text-xs text-white/50">
-              <DemoBadge className="mr-2">Demo analysis</DemoBadge>
-              {activeTab === "website"
-                ? "Colors, fonts and images come from your site. The written analysis is simulated."
-                : "Instagram posts and the written analysis are simulated from your website."}{" "}
-              {getGeminiKey() ? (
-                <Link href="/onboarding?restart=1" className="text-[#e8a87c] hover:underline">Analyze again with your key</Link>
-              ) : (
-                <Link href="/dashboard/settings" className="text-[#e8a87c] hover:underline">Add an API key</Link>
-              )}
-            </p>
-          )}
-        </div>
+        )}
+      </PageHeader>
 
-        {/* Tabs */}
-        <div
-          className="flex justify-center gap-2 mb-8 opacity-0 animate-fade-in"
-          style={{ animationDelay: "0.15s", animationFillMode: "forwards" }}
-        >
+      <Band className="!py-0 !gap-x-6 md:!gap-x-9">
+        {tabs.map((tab) => (
           <button
-            onClick={() => setActiveTab("overall")}
-            className={`px-5 py-2.5 rounded-xl text-sm font-medium transition-all ${
-              activeTab === "overall"
-                ? "bg-gradient-to-r from-[#e8a87c] to-[#f5c9a8] text-[#0f0d15]"
-                : "bg-white/5 text-white/60 hover:bg-white/10 hover:text-white"
+            key={tab.id}
+            onClick={() => setActiveTab(tab.id)}
+            aria-pressed={activeTab === tab.id}
+            className={`min-h-[52px] flex items-center gap-2 border-y-[3px] border-transparent transition-colors ${
+              activeTab === tab.id ? "border-b-band-ink font-semibold" : "hover:border-b-band-ink/35"
             }`}
           >
-            Overall DNA {hasOverall && "✓"}
+            {tab.label}
+            {tab.ready && <Check className="w-4 h-4" strokeWidth={2} aria-label="ready" />}
           </button>
-          <button
-            onClick={() => setActiveTab("website")}
-            className={`px-5 py-2.5 rounded-xl text-sm font-medium transition-all ${
-              activeTab === "website"
-                ? "bg-gradient-to-r from-[#e8a87c] to-[#f5c9a8] text-[#0f0d15]"
-                : "bg-white/5 text-white/60 hover:bg-white/10 hover:text-white"
-            }`}
-          >
-            Website
-          </button>
-          <button
-            onClick={() => setActiveTab("instagram")}
-            className={`px-5 py-2.5 rounded-xl text-sm font-medium transition-all ${
-              activeTab === "instagram"
-                ? "bg-gradient-to-r from-[#e8a87c] to-[#f5c9a8] text-[#0f0d15]"
-                : "bg-white/5 text-white/60 hover:bg-white/10 hover:text-white"
-            }`}
-          >
-            Instagram {hasInstagram && "✓"}
-          </button>
-        </div>
+        ))}
+      </Band>
 
-        {/* Tab Content */}
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4 auto-rows-[140px]">
-          
-          {/* Overall Tab - Show combined DNA or fallback message */}
-          {activeTab === "overall" && (
+      <div className="px-5 md:px-12">
+        {activeTab === "overall" &&
+          (overall ? (
             <>
-              {hasOverall ? (
-                <>
-                  {/* Combined Business Overview */}
-                  <div
-                    className="col-span-2 md:col-span-4 bg-gradient-to-br from-[#1c1924] to-[#252233] rounded-3xl p-6 opacity-0 animate-fade-in"
-                    style={{ animationDelay: "0.2s", animationFillMode: "forwards" }}
-                  >
-                    <div className="flex items-start justify-between">
-                      <div className="flex-1">
-                        <div className="flex items-center gap-2 mb-2">
-                          <span className="text-xs font-medium uppercase tracking-[0.08em] text-[#e8a87c]">
-                            Combined Brand Overview
-                          </span>
-                          {activeDna.sources && (
-                            <span className="text-[10px] text-white/30 bg-white/5 px-2 py-0.5 rounded-full">
-                              Website + Instagram
-                            </span>
-                          )}
-                        </div>
-                        {activeDna.tagline && (
-                          <h2 className="text-2xl font-serif text-white mb-3">"{activeDna.tagline}"</h2>
-                        )}
-                        <p className="text-sm text-white/70">{activeDna.summary}</p>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Combined Tone */}
-                  <div
-                    className="col-span-2 bg-[#1c1924] rounded-3xl p-6 opacity-0 animate-fade-in"
-                    style={{ animationDelay: "0.25s", animationFillMode: "forwards" }}
-                  >
-                    <span className="text-xs font-medium uppercase tracking-[0.08em] text-white/50 block mb-4">
-                      Tone of Voice
-                    </span>
-                    <div className="flex flex-wrap gap-2">
-                      {activeDna.tone?.length > 0 ? (
-                        activeDna.tone.map((t, i) => (
-                          <Pill key={i} color={i === 0 ? "lavender" : "coral"}>
-                            {t}
-                          </Pill>
-                        ))
-                      ) : (
-                        <span className="text-white/30 text-sm">Not detected</span>
-                      )}
-                    </div>
-                  </div>
-
-                  {/* Combined Values */}
-                  <div
-                    className="col-span-2 bg-[#1c1924] rounded-3xl p-6 opacity-0 animate-fade-in"
-                    style={{ animationDelay: "0.3s", animationFillMode: "forwards" }}
-                  >
-                    <span className="text-xs font-medium uppercase tracking-[0.08em] text-white/50 block mb-4">
-                      Brand Values
-                    </span>
-                    <div className="flex flex-wrap gap-2">
-                      {activeDna.values?.length > 0 ? (
-                        activeDna.values.map((value, i) => (
-                          <Pill key={i} color="amber">
-                            {value}
-                          </Pill>
-                        ))
-                      ) : (
-                        <span className="text-white/30 text-sm">Not detected</span>
-                      )}
-                    </div>
-                  </div>
-
-                  {/* Combined Aesthetic */}
-                  <div
-                    className="col-span-2 md:col-span-4 bg-[#1c1924] rounded-3xl p-6 opacity-0 animate-fade-in"
-                    style={{ animationDelay: "0.35s", animationFillMode: "forwards" }}
-                  >
-                    <span className="text-xs font-medium uppercase tracking-[0.08em] text-white/50 block mb-4">
-                      Brand Aesthetic
-                    </span>
-                    <div className="flex flex-wrap gap-2">
-                      {activeDna.aesthetic?.length > 0 ? (
-                        activeDna.aesthetic.map((adj, i) => (
-                          <Pill key={i} color="filled">
-                            {adj}
-                          </Pill>
-                        ))
-                      ) : (
-                        <span className="text-white/30 text-sm">Not detected</span>
-                      )}
-                    </div>
-                  </div>
-                </>
-              ) : (
-                /* No Overall DNA yet - show prompt */
-                <div
-                  className="col-span-2 md:col-span-4 bg-gradient-to-br from-[#1c1924] to-[#252233] rounded-3xl p-8 opacity-0 animate-fade-in flex flex-col items-center justify-center text-center"
-                  style={{ animationDelay: "0.2s", animationFillMode: "forwards" }}
-                >
-                  <span className="text-xs font-medium uppercase tracking-[0.08em] text-[#e8a87c] block mb-3">
-                    Overall Brand DNA
-                  </span>
-                  <p className="text-sm text-white/50 mb-4 max-w-md">
-                    Connect your Instagram account to generate a comprehensive Brand DNA that combines insights from both your website and social presence.
-                  </p>
-                  <button
-                    onClick={() => setActiveTab("instagram")}
-                    className="px-5 py-2.5 rounded-xl text-sm font-medium bg-white/10 text-white hover:bg-white/15 transition-colors"
-                  >
-                    Connect Instagram to Enable
-                  </button>
-                </div>
-              )}
+              <Overview
+                title="Combined Brand Overview"
+                note={overall.sources && "Website + Instagram"}
+                tagline={overall.tagline}
+                summary={overall.summary}
+              />
+              <TraitRow>
+                <Traits title="Tone of Voice" items={overall.tone} />
+                <Traits title="Brand Values" items={overall.values} />
+                <Traits title="Brand Aesthetic" items={overall.aesthetic} />
+              </TraitRow>
             </>
-          )}
+          ) : (
+            <section className="py-12 md:py-16 max-w-[56ch]">
+              <h2 className="text-2xl font-medium tracking-[-0.02em]">Overall Brand DNA</h2>
+              <p className="mt-3 mb-7 text-ink-soft">
+                Connect your Instagram account to generate a comprehensive Brand DNA that combines insights from both your website and social presence.
+              </p>
+              <Button onClick={() => setActiveTab("instagram")} className="max-sm:px-4">Connect Instagram to Enable</Button>
+            </section>
+          ))}
 
-          {/* Website Tab */}
-          {activeTab === "website" && (
-            <>
-              {/* Business Overview */}
-              {websiteDna.summary && (
-                <div
-                  className="col-span-2 md:col-span-4 bg-gradient-to-br from-[#1c1924] to-[#252233] rounded-3xl p-6 opacity-0 animate-fade-in"
-                  style={{ animationDelay: "0.2s", animationFillMode: "forwards" }}
-                >
-                  <div className="flex items-start justify-between">
-                    <div className="flex-1">
-                      <span className="text-xs font-medium uppercase tracking-[0.08em] text-[#e8a87c] block mb-2">
-                        Business Overview
-                      </span>
-                      {websiteDna.tagline && (
-                        <h2 className="text-2xl font-serif text-white mb-3">"{websiteDna.tagline}"</h2>
-                      )}
-                      <p className="text-sm text-white/70">{websiteDna.summary}</p>
-                    </div>
-                  </div>
-                </div>
-              )}
+        {activeTab === "website" && (
+          <>
+            <div className="grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)] gap-x-12">
+              <Mosaic images={website.images} total={website.allImages?.length || 0} onShowAll={() => setShowAllImages(true)} />
+              {website.summary && <Overview title="Business Overview" tagline={website.tagline} summary={website.summary} narrow />}
+            </div>
 
-              {/* Color Palette */}
-              <div
-                className="col-span-2 bg-[#1c1924] rounded-3xl p-6 opacity-0 animate-fade-in"
-                style={{ animationDelay: "0.25s", animationFillMode: "forwards" }}
-              >
-                <span className="text-xs font-medium uppercase tracking-[0.08em] text-white/50 block mb-4">
-                  Color Palette
-                </span>
-                <div className="flex items-center gap-3">
-                  {!websiteDna.colors?.length && <span className="text-white/30 text-sm">Not detected</span>}
-                  {websiteDna.colors?.map((color, i) => (
-                    <div
-                      key={i}
-                      className="w-10 h-10 rounded-full shadow-lg transition-transform hover:scale-110 relative group cursor-pointer"
-                      style={{ backgroundColor: color }}
-                      title={color}
-                    >
-                      <span className="absolute -bottom-6 left-1/2 -translate-x-1/2 text-[10px] text-white/50 opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap">
-                        {color}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              </div>
-
-              {/* Typography */}
-              <div
-                className="col-span-2 row-span-2 bg-[#1c1924] rounded-3xl p-6 opacity-0 animate-fade-in"
-                style={{ animationDelay: "0.3s", animationFillMode: "forwards" }}
-              >
-                <span className="text-xs font-medium uppercase tracking-[0.08em] text-white/50 block mb-4">
-                  Typography
-                </span>
-                <div className="flex flex-col justify-center h-[calc(100%-32px)]">
-                  <div
-                    className="text-7xl font-bold bg-gradient-to-r from-[#e8a87c] to-[#f5c9a8] bg-clip-text text-transparent mb-4"
-                    style={{ fontFamily: websiteDna.typography?.heading || "inherit" }}
+            <div className="grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)] gap-x-12 gap-y-10 py-10 md:py-12">
+              <section>
+                <h2 className="text-lg font-medium mb-4">Color Palette</h2>
+                {website.colors?.length ? (
+                  <ul className="flex">
+                    {website.colors.map((color, i) => (
+                      <li key={i} className="flex-1 min-w-0">
+                        <span className="block h-20 md:h-24" style={{ backgroundColor: color }} title={color} />
+                        <span className="block mt-2 text-xs md:text-[13px] text-ink-soft">{color}</span>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <NotDetected />
+                )}
+              </section>
+              <section>
+                <h2 className="text-lg font-medium mb-4">Typography</h2>
+                <div className="flex items-center gap-7">
+                  <span
+                    aria-hidden="true"
+                    className="text-[88px] md:text-[104px] leading-[0.92] font-semibold"
+                    style={{ fontFamily: [website.typography?.heading && `"${website.typography.heading}"`, "var(--font-ui)"].filter(Boolean).join(", ") }}
                   >
                     Aa
-                  </div>
-                  <div className="space-y-2 text-sm">
-                    <p className="text-white/50">
-                      Heading:{" "}
-                      <span className="text-white font-medium">
-                        {websiteDna.typography?.heading || "Not detected"}
-                      </span>
-                    </p>
-                    <p className="text-white/50">
-                      Body:{" "}
-                      <span className="text-white font-medium">
-                        {websiteDna.typography?.body || "Not detected"}
-                      </span>
-                    </p>
-                  </div>
-                </div>
-              </div>
-
-              {/* Images Mosaic */}
-              <div
-                className="col-span-2 row-span-2 bg-[#1c1924] rounded-3xl overflow-hidden opacity-0 animate-fade-in relative"
-                style={{ animationDelay: "0.35s", animationFillMode: "forwards" }}
-              >
-                {websiteDna.images?.length > 0 ? (
-                  <>
-                    <div className="grid grid-cols-2 grid-rows-2 h-full">
-                      {websiteDna.images.slice(0, 4).map((img, i) => (
-                        <div
-                          key={i}
-                          className="bg-cover bg-center bg-[#252233]"
-                          style={{ backgroundImage: `url(${img})` }}
-                        />
-                      ))}
-                    </div>
-                    {websiteDna.allImages?.length > 4 && (
-                      <button
-                        onClick={() => setShowAllImages(true)}
-                        className="absolute bottom-3 right-3 bg-black/60 hover:bg-black/80 text-white text-xs px-3 py-1.5 rounded-full transition-colors"
-                      >
-                        +{websiteDna.allImages.length - 4} more
-                      </button>
-                    )}
-                  </>
-                ) : (
-                  <div className="h-full flex items-center justify-center">
-                    <span className="text-white/30">No images found</span>
-                  </div>
-                )}
-              </div>
-
-              {/* Brand Values */}
-              <div
-                className="col-span-2 bg-[#1c1924] rounded-3xl p-6 opacity-0 animate-fade-in"
-                style={{ animationDelay: "0.4s", animationFillMode: "forwards" }}
-              >
-                <span className="text-xs font-medium uppercase tracking-[0.08em] text-white/50 block mb-4">
-                  Brand Values
-                </span>
-                <div className="flex flex-wrap gap-2">
-                  {websiteDna.values?.length > 0 ? (
-                    websiteDna.values.map((value, i) => (
-                      <Pill key={i} color="amber">
-                        {value}
-                      </Pill>
-                    ))
-                  ) : (
-                    <span className="text-white/30 text-sm">Not detected</span>
-                  )}
-                </div>
-              </div>
-
-              {/* Brand Aesthetic */}
-              <div
-                className="col-span-2 bg-[#1c1924] rounded-3xl p-6 opacity-0 animate-fade-in"
-                style={{ animationDelay: "0.45s", animationFillMode: "forwards" }}
-              >
-                <span className="text-xs font-medium uppercase tracking-[0.08em] text-white/50 block mb-4">
-                  Brand Aesthetic
-                </span>
-                <div className="flex flex-wrap gap-2">
-                  {websiteDna.aesthetic?.length > 0 ? (
-                    websiteDna.aesthetic.map((adj, i) => (
-                      <Pill key={i} color="filled">
-                        {adj}
-                      </Pill>
-                    ))
-                  ) : (
-                    <span className="text-white/30 text-sm">Not detected</span>
-                  )}
-                </div>
-              </div>
-
-              {/* Tone of Voice */}
-              <div
-                className="col-span-2 bg-[#1c1924] rounded-3xl p-6 opacity-0 animate-fade-in"
-                style={{ animationDelay: "0.5s", animationFillMode: "forwards" }}
-              >
-                <span className="text-xs font-medium uppercase tracking-[0.08em] text-white/50 block mb-4">
-                  Tone of Voice
-                </span>
-                <div className="flex flex-wrap gap-2">
-                  {websiteDna.tone?.length > 0 ? (
-                    websiteDna.tone.map((t, i) => (
-                      <Pill key={i} color={i === 0 ? "lavender" : "coral"}>
-                        {t}
-                      </Pill>
-                    ))
-                  ) : (
-                    <span className="text-white/30 text-sm">Not detected</span>
-                  )}
-                </div>
-              </div>
-
-              {/* Pages Crawled Info */}
-              {websiteDna.pagesCrawled?.length > 0 && (
-                <div
-                  className="col-span-2 bg-[#1c1924] rounded-3xl p-6 opacity-0 animate-fade-in"
-                  style={{ animationDelay: "0.55s", animationFillMode: "forwards" }}
-                >
-                  <span className="text-xs font-medium uppercase tracking-[0.08em] text-white/50 block mb-4">
-                    Analysis Details
                   </span>
-                  <p className="text-sm text-white/70">
-                    Analyzed {websiteDna.pagesCrawled.length} pages • Found {websiteDna.allImages?.length || 0} images
-                  </p>
+                  <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 items-baseline">
+                    <dt className="text-sm text-ink-soft">Heading:</dt>
+                    <dd className="text-xl font-medium">{website.typography?.heading || "Not detected"}</dd>
+                    <dt className="text-sm text-ink-soft">Body:</dt>
+                    <dd className="text-xl font-medium">{website.typography?.body || "Not detected"}</dd>
+                  </dl>
                 </div>
-              )}
-            </>
-          )}
+              </section>
+            </div>
 
-          {/* Instagram Tab */}
-          {activeTab === "instagram" && (
-            <>
-              {/* Instagram Connect Card (always shown at top) */}
-              <div
-                className="col-span-2 md:col-span-4 bg-gradient-to-br from-[#1c1924] to-[#252233] rounded-3xl p-6 opacity-0 animate-fade-in"
-                style={{ animationDelay: "0.2s", animationFillMode: "forwards" }}
-              >
-                {igStatus === 'running' ? (
-                  /* Loading State */
-                  <div className="flex flex-col items-center justify-center py-4">
-                    <div className="w-10 h-10 border-2 border-[#e8a87c] border-t-transparent rounded-full animate-spin mb-4" />
-                    <p className="text-sm text-white/70 mb-2">{INSTAGRAM_LOADING_MESSAGES[igLoadingMessage]}</p>
-                    <p className="text-xs text-white/40">This may take a minute...</p>
-                  </div>
-                ) : hasInstagram ? (
-                  /* Connected State */
-                  <div className="flex flex-col md:flex-row md:items-center gap-4">
-                    <div className="flex-1">
-                      <div className="flex items-center gap-2 mb-2">
-                        <span className="text-xs font-medium uppercase tracking-[0.08em] text-[#e8a87c]">
-                          Instagram Connected
-                        </span>
-                        <span className="w-2 h-2 rounded-full bg-green-500" />
-                      </div>
-                      <p className="text-sm text-white/50">
-                        @{brandData.instagramUsername} • {brandData.instagram.posts?.length || 0} posts analyzed
-                      </p>
-                    </div>
-                    <div className="flex items-center gap-3">
-                      <div className="relative flex-1 md:w-48">
-                        <span className="absolute left-4 top-1/2 -translate-y-1/2 text-white/30">@</span>
-                        <input
-                          type="text"
-                          aria-label="Instagram username"
-                          value={instagramUsername}
-                          onChange={(e) => setInstagramUsername(e.target.value.replace(/^@/, ""))}
-                          placeholder={brandData.instagramUsername || "username"}
-                          className="w-full bg-white/5 border border-white/10 rounded-xl pl-8 pr-4 py-2.5 text-sm text-white placeholder:text-white/30 focus:outline-none focus:border-[#e8a87c]/50 focus:ring-1 focus:ring-[#e8a87c]/25 transition-colors"
-                        />
-                      </div>
-                      <button
-                        onClick={handleConnectInstagram}
-                        className="shrink-0 px-4 py-2.5 rounded-xl text-sm font-medium bg-white/10 text-white hover:bg-white/15 transition-colors"
-                      >
-                        {instagramUsername.trim() && instagramUsername.trim() !== brandData.instagramUsername
-                          ? "Change"
-                          : "Refresh"}
-                      </button>
-                    </div>
-                  </div>
-                ) : (
-                  /* Connect Form */
-                  <div className="flex flex-col md:flex-row md:items-center gap-4">
-                    <div className="flex-1">
-                      <span className="text-xs font-medium uppercase tracking-[0.08em] text-[#e8a87c] block mb-2">
-                        Connect Instagram
-                      </span>
-                      <p className="text-sm text-white/50">
-                        Add your Instagram to enrich your Brand DNA with social content
-                      </p>
-                      {igError && (
-                        <p className="text-xs text-red-400 mt-2">{igError}</p>
-                      )}
-                    </div>
-                    <div className="flex items-center gap-3">
-                      <div className="relative flex-1 md:w-64">
-                        <span className="absolute left-4 top-1/2 -translate-y-1/2 text-white/30">@</span>
-                        <input
-                          type="text"
-                          aria-label="Instagram username"
-                          value={instagramUsername}
-                          onChange={(e) => setInstagramUsername(e.target.value.replace(/^@/, ""))}
-                          placeholder="username"
-                          disabled={igStatus === 'running'}
-                          className="w-full bg-white/5 border border-white/10 rounded-xl pl-8 pr-4 py-3 text-sm text-white placeholder:text-white/30 focus:outline-none focus:border-[#e8a87c]/50 focus:ring-1 focus:ring-[#e8a87c]/25 transition-colors disabled:opacity-50"
-                        />
-                      </div>
-                      <button
-                        onClick={handleConnectInstagram}
-                        disabled={!instagramUsername.trim() || igStatus === 'running'}
-                        className="shrink-0 px-5 py-3 rounded-xl text-sm font-medium bg-gradient-to-r from-[#e8a87c] to-[#f5c9a8] text-[#0f0d15] hover:opacity-95 transition-opacity disabled:opacity-50 disabled:cursor-not-allowed"
-                      >
-                        Connect
-                      </button>
-                    </div>
-                  </div>
-                )}
-              </div>
+            <TraitRow>
+              <Traits title="Brand Values" items={website.values} />
+              <Traits title="Brand Aesthetic" items={website.aesthetic} />
+              <Traits title="Tone of Voice" items={website.tone} />
+            </TraitRow>
 
-              {/* Instagram DNA (if available) */}
-              {hasInstagram && (
+            {website.pagesCrawled?.length > 0 && (
+              <section className="flex flex-wrap items-baseline gap-x-4 gap-y-1 py-5 border-t border-line text-[15px]">
+                <h2 className="font-medium">Analysis Details</h2>
+                <p className="text-ink-soft">
+                  Analyzed {website.pagesCrawled.length} pages • Found {website.allImages?.length || 0} images
+                </p>
+              </section>
+            )}
+          </>
+        )}
+
+        {activeTab === "instagram" && (
+          <>
+            <section className="py-8 md:min-h-[128px] flex flex-col md:flex-row md:items-center gap-x-10 gap-y-5 border-b border-line">
+              {igStatus === "running" ? (
+                <div role="status" className="flex items-center gap-4">
+                  <Loader2 className="w-7 h-7 animate-spin" strokeWidth={1.4} />
+                  <div>
+                    <p className="font-medium">{INSTAGRAM_LOADING_MESSAGES[igLoadingMessage]}</p>
+                    <p className="text-sm text-ink-soft">This may take a minute...</p>
+                  </div>
+                </div>
+              ) : (
                 <>
-                  {/* Instagram Summary */}
-                  {activeDna.summary && (
-                    <div
-                      className="col-span-2 md:col-span-4 bg-[#1c1924] rounded-3xl p-6 opacity-0 animate-fade-in"
-                      style={{ animationDelay: "0.25s", animationFillMode: "forwards" }}
-                    >
-                      <span className="text-xs font-medium uppercase tracking-[0.08em] text-white/50 block mb-2">
-                        Instagram Brand Overview
-                      </span>
-                      {activeDna.tagline && (
-                        <h2 className="text-xl font-serif text-white mb-3">"{activeDna.tagline}"</h2>
-                      )}
-                      <p className="text-sm text-white/70">{activeDna.summary}</p>
-                    </div>
-                  )}
-
-                  {/* Instagram Posts Grid */}
-                  {activeDna.posts?.length > 0 && (
-                    <div
-                      className="col-span-2 md:col-span-4 row-span-2 bg-[#1c1924] rounded-3xl p-6 opacity-0 animate-fade-in overflow-hidden"
-                      style={{ animationDelay: "0.3s", animationFillMode: "forwards" }}
-                    >
-                      <div className="flex gap-6 h-full">
-                        {/* 3-Column Posts Grid (Instagram style) */}
-                        <div className="flex-1">
-                          <span className="text-xs font-medium uppercase tracking-[0.08em] text-white/50 block mb-4">
-                            Recent Posts
-                          </span>
-                          <div className="grid grid-cols-3 gap-1 max-h-[220px] overflow-y-auto">
-                            {activeDna.posts.slice(0, 12).map((post, i) => (
-                              <a
-                                key={post.shortcode || i}
-                                href={post.url || undefined}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="aspect-square bg-cover bg-center bg-[#252233] hover:opacity-80 transition-opacity"
-                                style={{ backgroundImage: post.thumbnail ? `url(${proxiedImage(post.thumbnail)})` : undefined }}
-                              />
-                            ))}
-                          </div>
-                        </div>
-                        
-                        {/* Post Insights Panel */}
-                        <div className="w-48 flex flex-col min-h-0">
-                          <span className="text-xs font-medium uppercase tracking-[0.08em] text-white/50 block mb-4 flex-shrink-0">
-                            Content Insights
-                          </span>
-                          <div className="flex-1 flex flex-col gap-3 overflow-y-auto min-h-0">
-                            <div className="bg-[#252233] rounded-xl p-4 flex-shrink-0">
-                              <div className="text-2xl font-serif text-white/90 mb-1">
-                                {activeDna.posts.length}
-                              </div>
-                              <div className="text-xs text-white/50">Posts Analyzed</div>
-                            </div>
-                            <div className="bg-[#252233] rounded-xl p-4 flex-shrink-0">
-                              <div className="text-2xl font-serif text-white/90 mb-1">
-                                {activeDna.posts.filter(p => p.caption).length}
-                              </div>
-                              <div className="text-xs text-white/50">With Captions</div>
-                            </div>
-                            <div className="bg-gradient-to-br from-[#c47f50]/20 to-[#e8a87c]/20 rounded-xl p-4 flex-shrink-0 border border-[#e8a87c]/20">
-                              <div className="text-xs text-[#e8a87c] mb-2">Top Content</div>
-                              <div className="text-sm text-white/70 line-clamp-2">
-                                {activeDna.topics?.[0] || "Visual content"}
-                              </div>
-                            </div>
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-                  )}
-
-                  {/* Instagram Tone */}
-                  <div
-                    className="col-span-2 bg-[#1c1924] rounded-3xl p-6 opacity-0 animate-fade-in"
-                    style={{ animationDelay: "0.35s", animationFillMode: "forwards" }}
-                  >
-                    <span className="text-xs font-medium uppercase tracking-[0.08em] text-white/50 block mb-4">
-                      Instagram Tone
-                    </span>
-                    <div className="flex flex-wrap gap-2">
-                      {activeDna.tone?.length > 0 ? (
-                        activeDna.tone.map((t, i) => (
-                          <Pill key={i} color={i === 0 ? "lavender" : "coral"}>
-                            {t}
-                          </Pill>
-                        ))
-                      ) : (
-                        <span className="text-white/30 text-sm">Not detected</span>
-                      )}
-                    </div>
+                  <div className="flex-1">
+                    <h2 className="text-lg font-medium">{instagram ? "Instagram Connected" : "Connect Instagram"}</h2>
+                    <p className="mt-0.5 text-[15px] text-ink-soft">
+                      {instagram
+                        ? `@${brandData.instagramUsername} • ${instagram.posts?.length || 0} posts analyzed`
+                        : "Add your Instagram to enrich your Brand DNA with social content"}
+                    </p>
+                    {igError && !instagram && <Notice className="mt-3">{igError}</Notice>}
                   </div>
-
-                  {/* Instagram Values */}
-                  <div
-                    className="col-span-2 bg-[#1c1924] rounded-3xl p-6 opacity-0 animate-fade-in"
-                    style={{ animationDelay: "0.4s", animationFillMode: "forwards" }}
-                  >
-                    <span className="text-xs font-medium uppercase tracking-[0.08em] text-white/50 block mb-4">
-                      Instagram Values
-                    </span>
-                    <div className="flex flex-wrap gap-2">
-                      {activeDna.values?.length > 0 ? (
-                        activeDna.values.map((value, i) => (
-                          <Pill key={i} color="amber">
-                            {value}
-                          </Pill>
-                        ))
-                      ) : (
-                        <span className="text-white/30 text-sm">Not detected</span>
-                      )}
+                  <div className="flex gap-3">
+                    <div className="relative flex-1 md:w-64">
+                      <span className="absolute left-4 top-1/2 -translate-y-1/2 text-ink-soft">@</span>
+                      <input
+                        type="text"
+                        aria-label="Instagram username"
+                        value={instagramUsername}
+                        onChange={(e) => setInstagramUsername(e.target.value.replace(/^@/, ""))}
+                        placeholder={brandData?.instagramUsername || "username"}
+                        className={`${fieldStyle} h-12 !pl-9`}
+                      />
                     </div>
+                    {instagram ? (
+                      <Button variant="outline" onClick={handleConnectInstagram}>
+                        {instagramUsername.trim() && instagramUsername.trim() !== brandData.instagramUsername ? "Change" : "Refresh"}
+                      </Button>
+                    ) : (
+                      <Button onClick={handleConnectInstagram} disabled={!instagramUsername.trim()}>Connect</Button>
+                    )}
                   </div>
-
-                  {/* Instagram Topics */}
-                  {activeDna.topics?.length > 0 && (
-                    <div
-                      className="col-span-2 md:col-span-4 bg-[#1c1924] rounded-3xl p-6 opacity-0 animate-fade-in"
-                      style={{ animationDelay: "0.45s", animationFillMode: "forwards" }}
-                    >
-                      <span className="text-xs font-medium uppercase tracking-[0.08em] text-white/50 block mb-4">
-                        Content Topics
-                      </span>
-                      <div className="flex flex-wrap gap-2">
-                        {activeDna.topics.map((topic, i) => (
-                          <Pill key={i} color="filled">
-                            {topic}
-                          </Pill>
-                        ))}
-                      </div>
-                    </div>
-                  )}
                 </>
               )}
+            </section>
 
-              {/* No Instagram yet message */}
-              {!hasInstagram && igStatus !== 'running' && (
-                <div
-                  className="col-span-2 md:col-span-4 bg-[#1c1924]/50 rounded-3xl p-8 opacity-0 animate-fade-in flex items-center justify-center"
-                  style={{ animationDelay: "0.25s", animationFillMode: "forwards" }}
-                >
-                  <p className="text-sm text-white/30 text-center">
-                    Enter your Instagram username above to analyze your social presence
-                  </p>
-                </div>
-              )}
-            </>
-          )}
-        </div>
+            {!instagram && igStatus !== "running" && (
+              <p className="py-10 text-ink-soft">Enter your Instagram username above to analyze your social presence</p>
+            )}
+
+            {instagram && (
+              <>
+                {instagram.summary && <Overview title="Instagram Brand Overview" tagline={instagram.tagline} summary={instagram.summary} />}
+
+                {instagram.posts?.length > 0 && (
+                  <div className="grid lg:grid-cols-[minmax(0,1fr)_260px] gap-x-12 gap-y-9 pb-12">
+                    <section>
+                      <h2 className="text-lg font-medium mb-4">Recent Posts</h2>
+                      <div className="grid grid-cols-3 sm:grid-cols-4 xl:grid-cols-6 gap-1.5">
+                        {instagram.posts.slice(0, 12).map((post, i) => (
+                          <a
+                            key={post.shortcode || i}
+                            href={post.url || undefined}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            aria-label={post.caption ? `Post: ${post.caption.slice(0, 80)}` : `Post ${i + 1}`}
+                            className="aspect-square bg-cover bg-center bg-rail hover:opacity-85 transition-opacity"
+                            style={{ backgroundImage: post.thumbnail ? `url(${proxiedImage(post.thumbnail)})` : undefined }}
+                          />
+                        ))}
+                      </div>
+                    </section>
+                    <section>
+                      <h2 className="text-lg font-medium mb-1 lg:mb-4">Content Insights</h2>
+                      <dl className="text-[15px]">
+                        {[
+                          ["Posts Analyzed", instagram.posts.length],
+                          ["With Captions", instagram.posts.filter((p) => p.caption).length],
+                          ["Top Content", instagram.topics?.[0] || "Visual content"],
+                        ].map(([label, value]) => (
+                          <div key={label} className="flex items-baseline justify-between gap-6 py-3 border-b border-line lg:first:border-t">
+                            <dt className="text-ink-soft whitespace-nowrap">{label}</dt>
+                            <dd className="font-medium text-right">{value}</dd>
+                          </div>
+                        ))}
+                      </dl>
+                    </section>
+                  </div>
+                )}
+
+                <TraitRow>
+                  <Traits title="Instagram Tone" items={instagram.tone} />
+                  <Traits title="Instagram Values" items={instagram.values} />
+                  {instagram.topics?.length > 0 && <Traits title="Content Topics" items={instagram.topics} />}
+                </TraitRow>
+              </>
+            )}
+          </>
+        )}
       </div>
 
-      {/* All Images Modal */}
-      {showAllImages && (
-        <div
-          className="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center p-6"
-          onClick={() => setShowAllImages(false)}
-        >
-          <div
-            className="bg-[#1c1924] rounded-3xl max-w-4xl w-full max-h-[80vh] overflow-hidden"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="p-6 border-b border-white/10 flex items-center justify-between">
-              <div>
-                <h3 className="text-lg font-serif text-white">All Images</h3>
-                <p className="text-xs text-white/50">{websiteDna.allImages?.length} images found</p>
-              </div>
-              <button
-                onClick={() => setShowAllImages(false)}
-                aria-label="Close"
-                className="text-white/50 hover:text-white text-2xl leading-none"
-              >
-                ×
-              </button>
-            </div>
-            <div className="p-6 overflow-y-auto max-h-[calc(80vh-80px)]">
-              <div className="grid grid-cols-3 md:grid-cols-4 gap-3">
-                {websiteDna.allImages?.map((img, i) => (
-                  <div
-                    key={i}
-                    className="aspect-square bg-cover bg-center bg-[#252233] rounded-xl cursor-pointer hover:opacity-80 transition-opacity"
-                    style={{ backgroundImage: `url(${img})` }}
-                    onClick={() => {
-                      window.open(new URL(img).searchParams.get("url"), "_blank", "noopener");
-                    }}
-                  />
-                ))}
-              </div>
-            </div>
-          </div>
+      <Modal
+        isOpen={showAllImages}
+        onClose={() => setShowAllImages(false)}
+        title="All Images"
+        description={`${website.allImages?.length} images found`}
+        className="max-w-4xl"
+      >
+        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2">
+          {website.allImages?.map((img, i) => (
+            <button
+              key={i}
+              aria-label={`Open image ${i + 1}`}
+              className="aspect-square bg-cover bg-center bg-rail hover:opacity-85 transition-opacity"
+              style={{ backgroundImage: `url(${img})` }}
+              onClick={() => {
+                window.open(new URL(img).searchParams.get("url"), "_blank", "noopener");
+              }}
+            />
+          ))}
         </div>
+      </Modal>
+    </div>
+  );
+}
+
+const NotDetected = () => <p className="text-[15px] text-ink-soft">Not detected</p>;
+
+/** What the brand says about itself, with its tagline as the largest text on the page. */
+function Overview({ title, note, tagline, summary, narrow = false }) {
+  return (
+    <section className={`py-10 md:py-12 ${narrow ? "lg:self-center" : "max-w-[900px]"}`}>
+      <h2 className="text-lg font-medium">
+        {title}
+        {note && <span className="ml-3 text-sm font-normal text-ink-soft">{note}</span>}
+      </h2>
+      {tagline && (
+        <p className="mt-5 text-[30px] md:text-[40px] leading-[1.12] font-medium tracking-[-0.03em] text-balance">&ldquo;{tagline}&rdquo;</p>
+      )}
+      <p className="mt-5 max-w-[62ch] text-[17px] leading-relaxed text-ink-soft">{summary}</p>
+    </section>
+  );
+}
+
+const TraitRow = ({ children }) => (
+  <div className="grid md:grid-cols-3 gap-x-10 gap-y-8 py-9 border-t border-line">{children}</div>
+);
+
+/** Traits set as plain words, the way they would be read aloud. */
+function Traits({ title, items }) {
+  return (
+    <section>
+      <h2 className="text-sm text-ink-soft mb-2">{title}</h2>
+      {items?.length > 0 ? (
+        <ul className="text-[22px] leading-[1.35] font-medium tracking-[-0.015em]">
+          {items.map((item, i) => (
+            <li key={i}>{item}</li>
+          ))}
+        </ul>
+      ) : (
+        <NotDetected />
+      )}
+    </section>
+  );
+}
+
+/** Four pictures from the website, hanging from the band. */
+function Mosaic({ images, total, onShowAll }) {
+  if (!images?.length) {
+    return <div className="aspect-[4/3] bg-rail flex items-center justify-center text-ink-soft">No images found</div>;
+  }
+  return (
+    <div className="relative">
+      <div className="grid grid-cols-2 gap-1.5 bg-surface">
+        {images.slice(0, 4).map((img, i) => (
+          <div key={i} className="aspect-[4/3] bg-cover bg-center bg-rail" style={{ backgroundImage: `url(${img})` }} />
+        ))}
+      </div>
+      {total > 4 && (
+        <button onClick={onShowAll} className="absolute bottom-3 right-3 min-h-10 px-4 bg-raised text-sm font-medium hover:bg-rail transition-colors">
+          +{total - 4} more
+        </button>
       )}
     </div>
   );

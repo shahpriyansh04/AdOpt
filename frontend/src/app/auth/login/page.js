@@ -2,12 +2,18 @@
 
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
+import Image from "next/image";
 import Link from "next/link";
 import Button from "@/components/ui/Button";
 import Input from "@/components/ui/Input";
-import GlassCard from "@/components/ui/GlassCard";
+import Notice from "@/components/ui/Notice";
 import { useAuth } from "@/contexts/AuthContext";
 import { API_BASE } from "@/lib/api";
+import { bandColors, bandStyle } from "@/lib/brandColor";
+import coffee from "@/assets/landing/coffee-sleeve.webp";
+
+// The green of the example brand on the landing page
+const exampleBand = bandStyle(bandColors(["#66715a"]));
 
 export default function LoginPage() {
   const router = useRouter();
@@ -95,42 +101,20 @@ export default function LoginPage() {
 
   // Show loading if checking auth
   if (authLoading) {
-    return (
-      <div className="min-h-screen bg-[#0f0d15] flex items-center justify-center">
-        <div className="text-white/50">Loading...</div>
-      </div>
-    );
+    return <div role="status" className="min-h-screen flex items-center justify-center text-ink-soft">Loading...</div>;
   }
 
   return (
-    <div className="min-h-screen bg-[#0f0d15] overflow-hidden relative">
-      {/* Subtle glow */}
-      <div className="pointer-events-none absolute inset-0">
-        <div 
-          className="absolute top-1/3 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[400px] rounded-full animate-glow-pulse"
-          style={{
-            background: "radial-gradient(ellipse, rgba(232, 168, 124, 0.06) 0%, transparent 70%)"
-          }}
-        />
-      </div>
+    <div className="min-h-svh flex flex-col bg-paper" style={exampleBand}>
+      <div className="flex-1 grid md:grid-cols-[minmax(400px,37.8%)_1fr]">
+        <div className="px-6 md:pl-[5vw] md:pr-10 pt-10 md:pt-16 pb-12 flex flex-col">
+          <Link href="/" className="self-start">
+            <h1 className="text-[44px] md:text-[52px] leading-none font-medium tracking-[-0.04em]">AdOpt</h1>
+          </Link>
+          <p className="mt-3 text-[15px] text-ink-soft">AI-powered advertising optimization</p>
 
-      <div className="relative z-10 flex items-center justify-center min-h-screen px-6 py-20">
-        <div className="w-full max-w-md">
-          {/* Logo */}
-          <div className="text-center mb-10 opacity-0 animate-fade-in" style={{ animationDelay: "0.1s", animationFillMode: "forwards" }}>
-            <Link href="/">
-              <h1 className="text-4xl font-serif bg-gradient-to-r from-[#e8a87c] to-[#f5c9a8] bg-clip-text text-transparent tracking-tight mb-2">AdOpt</h1>
-            </Link>
-            <p className="text-sm text-white/50">AI-powered advertising optimization</p>
-          </div>
-
-          {/* Login Card */}
-          <GlassCard 
-            variant="heavy" 
-            className="p-8 opacity-0 animate-fade-in"
-            style={{ animationDelay: "0.2s", animationFillMode: "forwards" }}
-          >
-            <h2 className="text-xl font-medium text-white text-center mb-6">
+          <div className="mt-12 md:my-auto md:py-10 w-full max-w-[400px]">
+            <h2 className="text-[26px] font-medium tracking-[-0.02em] mb-6">
               {isSignup ? "Create an account" : "Welcome back"}
             </h2>
 
@@ -172,38 +156,33 @@ export default function LoginPage() {
                 required
               />
 
-              {error && (
-                <p className="text-sm text-[#e8a87c] text-center">{error}</p>
-              )}
+              {error && <Notice>{error}</Notice>}
 
               <Button type="submit" className="w-full" disabled={isLoading}>
                 {isLoading ? "Please wait..." : (isSignup ? "Create account" : "Sign in")}
               </Button>
             </form>
 
-            <div className="mt-6 text-center space-y-3">
-              <button 
-                type="button"
-                onClick={() => {
-                  setIsSignup(!isSignup);
-                  setError("");
-                }}
-                className="text-sm text-white/50 hover:text-white/70 transition-colors"
-              >
-                {isSignup ? "Already have an account? Sign in" : "Don't have an account? Sign up"}
-              </button>
-            </div>
-          </GlassCard>
-
-          {/* Footer */}
-          <p 
-            className="mt-8 text-center text-xs text-white/40 opacity-0 animate-fade-in"
-            style={{ animationDelay: "0.4s", animationFillMode: "forwards" }}
-          >
-            By continuing, you agree to AdOpt's Terms and Privacy Policy.
-          </p>
+            <button 
+              type="button"
+              onClick={() => {
+                setIsSignup(!isSignup);
+                setError("");
+              }}
+              className="mt-4 min-h-11 text-[15px] underline underline-offset-4 decoration-line-strong hover:decoration-ink"
+            >
+              {isSignup ? "Already have an account? Sign in" : "Don't have an account? Sign up"}
+            </button>
+          </div>
+        </div>
+        <div className="relative h-52 md:h-auto overflow-hidden">
+          <Image src={coffee} alt="" fill preload placeholder="blur" sizes="(max-width: 768px) 100vw, 63vw" className="object-cover object-[30%_50%]" />
         </div>
       </div>
+
+      <p className="px-6 md:px-[5vw] py-5 bg-band text-band-ink text-[15px] font-medium">
+        By continuing, you agree to AdOpt&apos;s Terms and Privacy Policy.
+      </p>
     </div>
   );
 }

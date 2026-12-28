@@ -3,18 +3,44 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Button from "@/components/ui/Button";
-import Input from "@/components/ui/Input";
-import GlassCard from "@/components/ui/GlassCard";
+import Input, { fieldStyle, labelStyle } from "@/components/ui/Input";
 import LoadingState from "@/components/ui/LoadingState";
 import Notice from "@/components/ui/Notice";
+import { Band, FormSection, PageHeader } from "@/components/ui/Page";
+import { useBrand } from "@/contexts/BrandContext";
 import { apiJson } from "@/lib/api";
 import { Sparkles } from "lucide-react";
 
 const toneOptions = ["Professional", "Playful", "Bold", "Minimal", "Informative"];
 const optimizeOptions = ["ROAS", "CAC", "Remarketing", "Discovery"];
 
+/** One choice out of a few, shown side by side. */
+function Choice({ label, options, value, onChange }) {
+  return (
+    <fieldset>
+      <legend className={labelStyle}>{label}</legend>
+      <div className="flex flex-wrap gap-2">
+        {options.map((option) => (
+          <button
+            key={option}
+            type="button"
+            aria-pressed={value === option}
+            onClick={() => onChange(option)}
+            className={`min-h-11 px-4 border text-[15px] font-medium transition-colors ${
+              value === option ? "bg-solid border-solid text-on-solid" : "border-line-strong hover:bg-hover"
+            }`}
+          >
+            {option}
+          </button>
+        ))}
+      </div>
+    </fieldset>
+  );
+}
+
 export default function NewAdPage() {
   const router = useRouter();
+  const brand = useBrand();
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState(null);
   const [form, setForm] = useState({
@@ -53,174 +79,120 @@ export default function NewAdPage() {
     }
   };
 
+  const header = (
+    <PageHeader title="Create New Ad" description="Tell us about your product and we'll generate stunning ad creatives." />
+  );
+
   if (isLoading) {
     return (
-      <div className="min-h-screen bg-[#0f0d15] flex items-center justify-center">
-        <div className="bg-[rgba(15,13,21,0.85)] backdrop-blur-2xl rounded-3xl p-12 w-full max-w-lg border border-[rgba(250,246,241,0.08)]">
-          <LoadingState 
-            messages={[
-              "Analyzing your brand",
-              "Generating creatives",
-              "Optimizing layouts",
-              "Crafting copy",
-              "Almost ready"
-            ]}
-          />
-        </div>
+      <div>
+        {header}
+        <Band>
+          <div className="w-full max-w-[860px] py-6">
+            <LoadingState 
+              messages={[
+                "Analyzing your brand",
+                "Generating creatives",
+                "Optimizing layouts",
+                "Crafting copy",
+                "Almost ready"
+              ]}
+            />
+          </div>
+        </Band>
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen bg-[#0f0d15] py-12 px-6">
-      <div className="max-w-4xl mx-auto">
-        {/* Header */}
-        <div className="mb-10">
-          <h1 className="text-3xl font-serif text-[#faf6f1] mb-2">Create New Ad</h1>
-          <p className="text-sm text-white/50">Tell us about your product and we'll generate stunning ad creatives.</p>
-        </div>
+    <div className="pb-16">
+      {header}
+      <Band>{brand.name && <span className="font-semibold">{brand.name}</span>}</Band>
 
-        {/* Form */}
-        <form onSubmit={handleSubmit} className="space-y-8">
-          {/* Basic Info */}
-          <GlassCard className="p-8">
-            <h2 className="text-lg font-medium text-white mb-6">Product Details</h2>
-            <div className="grid gap-6 md:grid-cols-2">
-              <Input
-                label="Product Name"
-                placeholder="e.g., SuperWidget Pro"
-                value={form.productName}
-                onChange={updateField("productName")}
-                required
-              />
-              <Input
-                label="Target Audience"
-                placeholder="e.g., Young GenZ professionals"
-                value={form.targetAudience}
-                onChange={updateField("targetAudience")}
-                required
-              />
-            </div>
-            <div className="mt-6">
-              <label className="block text-xs font-medium uppercase tracking-[0.08em] text-white/50 mb-2">About Product</label>
+      <form onSubmit={handleSubmit} className="px-5 md:px-12 max-w-[1000px]">
+        <FormSection title="Product Details">
+          <div className="grid gap-5 sm:grid-cols-2">
+            <Input
+              label="Product Name"
+              placeholder="e.g., SuperWidget Pro"
+              value={form.productName}
+              onChange={updateField("productName")}
+              required
+            />
+            <Input
+              label="Target Audience"
+              placeholder="e.g., Young GenZ professionals"
+              value={form.targetAudience}
+              onChange={updateField("targetAudience")}
+              required
+            />
+            <label className="sm:col-span-2">
+              <span className={labelStyle}>About Product</span>
               <textarea
                 aria-label="About product"
                 value={form.aboutProduct}
                 onChange={updateField("aboutProduct")}
                 placeholder="Briefly describe the product, audience, differentiators..."
-                className="w-full py-4 px-5 rounded-2xl bg-[rgba(250,246,241,0.03)] border border-[rgba(250,246,241,0.08)] text-[#faf6f1] text-base placeholder:text-white/35 min-h-28 resize-none transition-all duration-300 focus:outline-none focus:border-[rgba(232,168,124,0.4)]"
+                className={`${fieldStyle} block py-3 min-h-32 resize-none`}
                 required
               />
-            </div>
-          </GlassCard>
-
-          {/* Campaign Goals */}
-          <GlassCard className="p-8">
-            <h2 className="text-lg font-medium text-white mb-6">Campaign Goals</h2>
-            <div className="space-y-6">
-              <Input
-                label="Main Message / Goal"
-                placeholder="e.g., Increase brand awareness, Drive sales"
-                value={form.mainMessage}
-                onChange={updateField("mainMessage")}
-                required
-              />
-
-              {/* Tone Selection */}
-              <div>
-                <label className="block text-xs font-medium uppercase tracking-[0.08em] text-white/50 mb-3">Tone & Style</label>
-                <div className="flex flex-wrap gap-2">
-                  {toneOptions.map((tone) => (
-                    <button
-                      key={tone}
-                      type="button"
-                      aria-pressed={form.tone === tone}
-                      onClick={() => setForm(prev => ({ ...prev, tone }))}
-                      className={`inline-flex items-center justify-center px-4 py-2 rounded-full text-sm font-medium transition-all ${
-                        form.tone === tone 
-                          ? "bg-[rgba(232,168,124,0.2)] border border-[rgba(232,168,124,0.5)] text-[#e8a87c]" 
-                          : "bg-[#252230] text-white/70 hover:bg-white/10"
-                      }`}
-                    >
-                      {tone}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              {/* Optimize For */}
-              <div>
-                <label className="block text-xs font-medium uppercase tracking-[0.08em] text-white/50 mb-3">Optimize For</label>
-                <div className="flex flex-wrap gap-2">
-                  {optimizeOptions.map((opt) => (
-                    <button
-                      key={opt}
-                      type="button"
-                      aria-pressed={form.optimizeFor === opt}
-                      onClick={() => setForm(prev => ({ ...prev, optimizeFor: opt }))}
-                      className={`inline-flex items-center justify-center px-4 py-2 rounded-full text-sm font-medium transition-all ${
-                        form.optimizeFor === opt 
-                          ? "bg-[rgba(232,168,124,0.2)] border border-[rgba(232,168,124,0.5)] text-[#e8a87c]" 
-                          : "bg-[#252230] text-white/70 hover:bg-white/10"
-                      }`}
-                    >
-                      {opt}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            </div>
-          </GlassCard>
-
-          {/* CTA Options */}
-          <GlassCard className="p-8">
-            <h2 className="text-lg font-medium text-white mb-6">Call to Action</h2>
-            <div className="space-y-6">
-              <div className="flex items-center gap-4">
-                <label className="text-sm text-white/70">Include CTA button?</label>
-                <button
-                  type="button"
-                  role="switch"
-                  aria-checked={form.includeCta}
-                  aria-label="Include CTA button"
-                  onClick={() => setForm(prev => ({ ...prev, includeCta: !prev.includeCta }))}
-                  className={`relative w-12 h-6 rounded-full transition-colors ${
-                    form.includeCta ? "bg-[#e8a87c]" : "bg-white/10"
-                  }`}
-                >
-                  <div 
-                    className={`absolute top-1 w-4 h-4 rounded-full bg-white shadow-sm transition-all duration-200 ${
-                      form.includeCta ? "left-7" : "left-1"
-                    }`}
-                  />
-                </button>
-              </div>
-
-              {form.includeCta && (
-                <Input
-                  label="CTA Text"
-                  placeholder="e.g., Shop Now, Learn More, Get Started"
-                  value={form.ctaText}
-                  onChange={updateField("ctaText")}
-                />
-              )}
-            </div>
-          </GlassCard>
-
-          {error && <Notice>{error}</Notice>}
-
-          {/* Submit */}
-          <div className="flex justify-end gap-4">
-            <Button variant="outline" type="button" onClick={() => router.back()}>
-              Cancel
-            </Button>
-            <Button variant="magic" type="submit">
-              <Sparkles className="w-4 h-4" />
-              <span>Generate Ads</span>
-            </Button>
+            </label>
           </div>
-        </form>
-      </div>
+        </FormSection>
+
+        <FormSection title="Campaign Goals">
+          <div className="space-y-6">
+            <Input
+              label="Main Message / Goal"
+              placeholder="e.g., Increase brand awareness, Drive sales"
+              value={form.mainMessage}
+              onChange={updateField("mainMessage")}
+              required
+            />
+            <Choice label="Tone & Style" options={toneOptions} value={form.tone} onChange={(tone) => setForm((prev) => ({ ...prev, tone }))} />
+            <Choice label="Optimize For" options={optimizeOptions} value={form.optimizeFor} onChange={(optimizeFor) => setForm((prev) => ({ ...prev, optimizeFor }))} />
+          </div>
+        </FormSection>
+
+        <FormSection title="Call to Action">
+          <div className="space-y-5">
+            <div className="flex items-center gap-4 min-h-8">
+              <span className="text-[15px]">Include CTA button?</span>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={form.includeCta}
+                aria-label="Include CTA button"
+                onClick={() => setForm(prev => ({ ...prev, includeCta: !prev.includeCta }))}
+                className={`relative w-[52px] h-7 border transition-colors ${form.includeCta ? "bg-solid border-solid" : "border-line-strong"}`}
+              >
+                <span className={`absolute top-[3px] left-[3px] w-5 h-5 transition-transform duration-200 ${form.includeCta ? "translate-x-6 bg-on-solid" : "bg-line-strong"}`} />
+              </button>
+            </div>
+
+            {form.includeCta && (
+              <Input
+                label="CTA Text"
+                placeholder="e.g., Shop Now, Learn More, Get Started"
+                value={form.ctaText}
+                onChange={updateField("ctaText")}
+              />
+            )}
+          </div>
+        </FormSection>
+
+        {error && <Notice className="mb-6">{error}</Notice>}
+
+        <div className="flex justify-end gap-3 pt-6 border-t border-line">
+          <Button variant="outline" type="button" onClick={() => router.back()}>
+            Cancel
+          </Button>
+          <Button type="submit">
+            <Sparkles className="w-[18px] h-[18px]" strokeWidth={1.6} />
+            <span>Generate Ads</span>
+          </Button>
+        </div>
+      </form>
     </div>
   );
 }

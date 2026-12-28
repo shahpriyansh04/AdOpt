@@ -2,15 +2,13 @@
 
 import { forwardRef } from "react";
 
-const base = "inline-flex items-center justify-center gap-2.5 rounded-control font-medium whitespace-nowrap transition-colors duration-200";
-const solid = `${base} min-h-12 px-6 text-base bg-solid text-on-solid hover:bg-solid-hover`;
+const base = "inline-flex items-center justify-center gap-2.5 min-h-12 px-6 text-base font-medium whitespace-nowrap transition-colors duration-200";
 
 const variantStyles = {
-  primary: solid,
-  // Separate name kept for the pages that use it for "let AI do this" actions
-  magic: solid,
-  outline: `${base} min-h-12 px-6 text-base border border-line-strong text-ink hover:bg-hover`,
-  ghost: `${base} min-h-10 px-4 text-sm text-ink-soft hover:bg-hover hover:text-ink`,
+  primary: `${base} bg-solid text-on-solid hover:bg-solid-hover`,
+  outline: `${base} border border-line-strong hover:bg-hover`,
+  danger: `${base} bg-danger text-on-solid hover:bg-danger/90`,
+  "danger-outline": `${base} border border-danger/60 text-danger hover:bg-danger-soft`,
 };
 
 const Button = forwardRef(function Button({ 

@@ -2,33 +2,28 @@
 
 import { useState, useEffect, useSyncExternalStore } from "react";
 import { useRouter, useParams } from "next/navigation";
+import PictureAd from "@/components/ad/PictureAd";
+import SearchAd from "@/components/ad/SearchAd";
 import Button from "@/components/ui/Button";
 import DemoBadge from "@/components/ui/DemoBadge";
+import { fieldStyle, labelStyle } from "@/components/ui/Input";
 import Notice from "@/components/ui/Notice";
+import { Band, PageHeader } from "@/components/ui/Page";
 import { useBrand } from "@/contexts/BrandContext";
-import { apiFetch, assetUrl } from "@/lib/api";
+import { ANGLES } from "@/lib/angles";
+import { apiFetch } from "@/lib/api";
 import { useDialog } from "@/lib/useDialog";
 import {
   ArrowLeft,
   Plus,
   Coins,
   Loader2,
-  Lightbulb,
-  Heart,
-  Megaphone,
   Type,
   Smartphone,
   Monitor,
   ChevronDown,
   X
 } from "lucide-react";
-
-// Angle configuration
-const angleConfig = {
-  educate: { label: "Educate", icon: Lightbulb },
-  inspire: { label: "Inspire", icon: Heart },
-  promote: { label: "Promote", icon: Megaphone },
-};
 
 // Ad type specifications with display info
 const AD_TYPES = {
@@ -217,32 +212,19 @@ export default function CampaignDetailPage() {
     );
   }
 
-  const angle = angleConfig[campaign.angle];
+  const angle = ANGLES[campaign.angle];
 
   return (
     <div className="min-h-[calc(100dvh-4.25rem)] md:min-h-screen flex flex-col">
-      {/* Header */}
-      <header className="flex items-start md:items-center gap-1 md:gap-0 pl-3 pr-5 md:pl-1.5 md:pr-12 py-6 md:min-h-[136px]">
-        <button
-          onClick={() => router.push("/dashboard")}
-          aria-label="Back"
-          className="shrink-0 w-11 h-11 -mt-1 md:mt-0 md:-mr-0.5 inline-flex items-center justify-center text-ink hover:bg-hover transition-colors"
-        >
-          <ArrowLeft className="w-5 h-5" strokeWidth={1.6} />
-        </button>
-        <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-            <h1 className="min-w-0 text-[26px] md:text-[30px] leading-[1.15] font-medium tracking-[-0.028em] [overflow-wrap:anywhere]">{campaign.name}</h1>
-            {campaign.isDemo && <DemoBadge>Demo idea</DemoBadge>}
-          </div>
-          {campaign.description && (
-            <p className="mt-1.5 max-w-[72ch] text-[15px] text-ink-soft [overflow-wrap:anywhere]">{campaign.description}</p>
-          )}
-        </div>
-      </header>
+      <PageHeader
+        title={campaign.name}
+        description={campaign.description}
+        badge={campaign.isDemo && <DemoBadge>Demo idea</DemoBadge>}
+        onBack={() => router.push("/dashboard")}
+      />
 
-      {/* The brand band: the creatives hang from it */}
-      <div className="md:sticky md:top-0 z-20 min-h-[52px] py-3.5 px-5 md:px-12 flex flex-wrap items-center gap-x-9 gap-y-1.5 bg-band text-band-ink text-[15px] leading-6 font-medium transition-colors duration-500">
+      {/* The creatives hang from the band */}
+      <Band className="md:sticky md:top-0 z-20">
         {brand.name && <span className="max-w-full truncate font-semibold">{brand.name}</span>}
         {angle && (
           <span className="flex items-center gap-[7px]">
@@ -251,12 +233,12 @@ export default function CampaignDetailPage() {
           </span>
         )}
         <span className="basis-full md:hidden" />
-        <span className="md:ml-auto flex items-center gap-[7px] tabular-nums">
+        <span className="md:ml-auto flex items-center gap-[7px]">
           <Coins className="w-[17px] h-[17px]" strokeWidth={1.6} />
           <span>{credits} credits</span>
         </span>
-        <span className="tabular-nums">{creatives.length} Creative{creatives.length !== 1 ? "s" : ""}</span>
-      </div>
+        <span>{creatives.length} Creative{creatives.length !== 1 ? "s" : ""}</span>
+      </Band>
 
       {/* Content */}
       {creatives.length === 0 ? (
@@ -373,7 +355,7 @@ function CreativeCard({ creative }) {
       onClick={handleClick}
       className="group min-w-0 cursor-pointer outline-offset-4"
     >
-      {creative.adType === "google_search" ? <SearchAd creative={creative} /> : <PictureAd creative={creative} aspect={aspect} />}
+      {creative.adType === "google_search" ? <SearchAd creative={creative} /> : <PictureAd creative={creative} />}
       <div className="mt-3.5 flex items-center justify-between gap-3 text-sm">
         <span className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
           <span className="font-semibold underline-offset-4 group-hover:underline">{typeLabel}</span>
@@ -381,77 +363,6 @@ function CreativeCard({ creative }) {
         </span>
         <span className="shrink-0 text-ink-soft">{aspect || "Text only"}</span>
       </div>
-    </div>
-  );
-}
-
-/** An ad at its real shape: the picture with the copy on a shade that keeps it readable. */
-function PictureAd({ creative, aspect }) {
-  const [width, height] = (aspect || "1:1").split(":").map(Number);
-  const isWide = width > height;
-  const showImage = Boolean(creative.imageUrl) && creative.imageVisible;
-  const showHeadline = creative.headerVisible && creative.headline;
-  const showDescription = creative.descriptionVisible && creative.description;
-  const showCta = creative.ctaVisible && creative.ctaText;
-  const hasCopy = showHeadline || showDescription || showCta;
-
-  return (
-    <div className="@container relative overflow-hidden bg-[#3a443c] text-white" style={{ aspectRatio: `${width} / ${height}` }}>
-      {showImage && (
-        <div
-          className="absolute inset-0 bg-cover bg-center"
-          style={{
-            backgroundImage: `url(${assetUrl(creative.imageUrl)})`,
-            filter: `brightness(${0.5 + creative.brightness / 100})`,
-          }}
-        />
-      )}
-      {hasCopy && (
-        <div
-          className={`absolute flex flex-col items-start justify-end ${
-            isWide
-              ? "inset-y-0 left-0 w-[80%] py-4 pl-4 @min-[380px]:pl-6 @min-[380px]:py-6 pr-20 bg-linear-to-r from-[#1b201c]/80 from-70% to-transparent"
-              : "inset-x-0 bottom-0 px-6 pb-6 pt-16 bg-linear-to-t from-[#1b201c]/80 from-60% to-transparent"
-          }`}
-        >
-          {showHeadline && (
-            <h3 className={`font-ad font-normal line-clamp-2 [overflow-wrap:anywhere] ${isWide ? "text-[18px] @min-[380px]:text-[23px] leading-[1.15]" : "text-[27px] leading-[1.12]"}`}>
-              {creative.headline}
-            </h3>
-          )}
-          {showDescription && (
-            <p className={`mt-2 [overflow-wrap:anywhere] ${isWide ? "text-[13px] leading-[1.4] line-clamp-2 @max-[380px]:mt-1" : "text-[14.5px] leading-[1.45] line-clamp-3"}`}>
-              {creative.description}
-            </p>
-          )}
-          {showCta && (
-            <span className={`max-w-full truncate rounded-[3px] bg-[#f5f4f0] text-[#252b26] font-semibold ${isWide ? "mt-3 @max-[380px]:mt-2 px-3 py-1.5 text-[13px]" : "mt-4 px-4 py-2 text-sm"}`}>
-              {creative.ctaText}
-            </span>
-          )}
-        </div>
-      )}
-    </div>
-  );
-}
-
-/** Drawn like a search result, so it keeps the look of one. */
-function SearchAd({ creative }) {
-  const showHeadline = creative.headerVisible && creative.headline;
-  const showDescription = creative.descriptionVisible && creative.description;
-  const titles = showHeadline ? creative.extraHeadlines || [] : [];
-  const texts = showDescription ? [creative.description, ...(creative.extraDescriptions || [])] : [];
-
-  return (
-    <div className="min-h-60 flex flex-col justify-center px-7 py-6 bg-white text-[#4a4f55] text-[13px] leading-normal [font-family:Arial,Helvetica,sans-serif] [overflow-wrap:anywhere]">
-      <p className="text-xs text-[#33383d]">
-        <b>Ad</b> · {creative.displayUrl || "example.com"}
-      </p>
-      {showHeadline && <h3 className="my-1 text-[17.5px] leading-[1.3] font-normal tracking-normal text-[#2b4a86]">{creative.headline}</h3>}
-      {texts.map((text, i) => (
-        <p key={i} className={i ? "mt-1.5" : ""}>{text}</p>
-      ))}
-      {titles.length > 0 && <p className="mt-2 text-[13.5px] text-[#2b4a86]">{titles.join(" · ")}</p>}
     </div>
   );
 }
@@ -482,8 +393,6 @@ function AddCreativeModal({
       imageVibe: imageMode === "custom" ? imageVibe : null,
     });
   };
-
-  const field = "w-full px-3.5 bg-white border border-line-strong text-[15px] placeholder:text-ink-soft";
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6">
@@ -657,23 +566,23 @@ function AddCreativeModal({
                   {imageMode === "custom" && (
                     <div className="space-y-4">
                       <label className="block">
-                        <span className="block text-sm font-medium mb-1.5">Image prompt</span>
+                        <span className={labelStyle}>Image prompt</span>
                         <textarea
                           aria-label="Image prompt"
                           value={imagePrompt}
                           onChange={(e) => setImagePrompt(e.target.value)}
                           placeholder="e.g. Close-up of the product on a soft gradient background with warm cinematic lighting..."
-                          className={`${field} py-2.5 min-h-24 resize-none`}
+                          className={`${fieldStyle} py-2.5 min-h-24 resize-none`}
                         />
                       </label>
                       <label className="block">
-                        <span className="block text-sm font-medium mb-1.5">Vibe</span>
+                        <span className={labelStyle}>Vibe</span>
                         <span className="relative block">
                           <select
                             aria-label="Vibe"
                             value={imageVibe}
                             onChange={(e) => setImageVibe(e.target.value)}
-                            className={`${field} h-11 pr-10 appearance-none`}
+                            className={`${fieldStyle} h-11 pr-10 appearance-none`}
                           >
                             <option value="playful">Playful & friendly</option>
                             <option value="professional">Professional & polished</option>

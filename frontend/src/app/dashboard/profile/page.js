@@ -4,10 +4,9 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Button from "@/components/ui/Button";
 import Input from "@/components/ui/Input";
-import GlassCard from "@/components/ui/GlassCard";
 import Modal from "@/components/ui/Modal";
-import Pill from "@/components/ui/Pill";
 import Notice from "@/components/ui/Notice";
+import { Band, FormSection, PageHeader } from "@/components/ui/Page";
 import { useAuth } from "@/contexts/AuthContext";
 import { apiJson } from "@/lib/api";
 import { User2, Camera } from "lucide-react";
@@ -66,70 +65,60 @@ export default function ProfilePage() {
   };
 
   return (
-    <div className="min-h-screen bg-[#0f0d15] py-12 px-6">
-      <div className="max-w-2xl mx-auto">
-        {/* Header */}
-        <div className="mb-10">
-          <h1 className="text-3xl font-serif text-[#faf6f1] mb-2">Profile</h1>
-          <p className="text-sm text-white/50">Manage your account settings and preferences.</p>
-        </div>
+    <div className="pb-16">
+      <PageHeader title="Profile" description="Manage your account settings and preferences." />
 
-        {notice && <Notice tone={notice.tone} className="mb-6">{notice.text}</Notice>}
-
-        <GlassCard className="p-8 mb-6">
-          <div className="flex items-center gap-6">
-            <div className="relative">
-              <div className="w-20 h-20 rounded-full bg-gradient-to-br from-[rgba(232,168,124,0.2)] to-[rgba(232,168,124,0.05)] flex items-center justify-center">
-                <User2 className="w-10 h-10 text-[#e8a87c]" />
-              </div>
-              <button aria-label="Change photo" className="absolute -bottom-1 -right-1 w-8 h-8 rounded-full bg-[#1c1924] border border-white/10 flex items-center justify-center hover:bg-white/10 transition-colors">
-                <Camera className="w-4 h-4 text-white/60" />
-              </button>
-            </div>
-            <div>
-              <h2 className="text-xl font-medium text-white">{saved?.name || "Your profile"}</h2>
-              <p className="text-sm text-white/50">{saved?.email}</p>
-              <div className="flex gap-2 mt-2">
-                <Pill color="amber">Pro Plan</Pill>
-                <Pill color="filled">Verified</Pill>
-              </div>
-            </div>
+      <Band className="py-6 md:py-7 !gap-x-6 !gap-y-5">
+        <div className="relative shrink-0">
+          <div className="w-[72px] h-[72px] bg-band-ink/12 flex items-center justify-center">
+            <User2 className="w-9 h-9" strokeWidth={1.2} />
           </div>
-        </GlassCard>
+          <button aria-label="Change photo" className="absolute -bottom-2 -right-2 w-9 h-9 bg-raised text-ink border border-line-strong flex items-center justify-center hover:bg-rail transition-colors">
+            <Camera className="w-4 h-4" strokeWidth={1.6} />
+          </button>
+        </div>
+        <div className="min-w-0 flex-1 basis-40">
+          <h2 className="text-[22px] leading-tight font-medium tracking-[-0.02em] truncate">{saved?.name || "Your profile"}</h2>
+          <p className="mt-0.5 truncate">{saved?.email}</p>
+        </div>
+        <div className="flex gap-6">
+          <span>Pro Plan</span>
+          <span>Verified</span>
+        </div>
+      </Band>
 
-        {/* Profile Form */}
-        <GlassCard className="p-8">
-          <h2 className="text-lg font-medium text-white mb-6">Account Details</h2>
-          <form onSubmit={handleSave} className="space-y-6">
-            <div className="grid gap-6 md:grid-cols-2">
+      <div className="px-5 md:px-12 max-w-[1000px]">
+        {notice && <Notice tone={notice.tone} className="mt-8">{notice.text}</Notice>}
+
+        <FormSection title="Account Details">
+          <form onSubmit={handleSave}>
+            <div className="grid gap-5 sm:grid-cols-2">
               <Input label="Full Name" value={profile.name} onChange={updateField("name")} />
               <Input label="Email" type="email" required value={profile.email} onChange={updateField("email")} />
               <Input label="Company" value={profile.company} onChange={updateField("company")} />
               <Input label="Website" value={profile.website} onChange={updateField("website")} />
             </div>
-            <div className="pt-4 flex justify-end">
+            <div className="mt-7 flex justify-end">
               <Button variant="primary" type="submit" disabled={saving || !saved}>
                 {saving ? "Saving..." : "Save Changes"}
               </Button>
             </div>
           </form>
-        </GlassCard>
+        </FormSection>
 
-        {/* Danger Zone */}
-        <div className="mt-6 rounded-2xl border border-red-500/20 bg-red-500/5 p-6">
-          <h3 className="text-lg font-medium text-red-400 mb-2">Danger Zone</h3>
-          <p className="text-sm text-white/50 mb-4">
+        <FormSection title="Danger Zone" tone="danger">
+          <p className="mb-5 max-w-[60ch] text-[15px] text-ink-soft">
             Once you delete your account, there is no going back. Please be certain.
           </p>
-          <Button variant="outline" className="border-red-500/30 text-red-400 hover:bg-red-500/10" onClick={() => setConfirmDelete(true)}>
+          <Button variant="danger-outline" onClick={() => setConfirmDelete(true)}>
             Delete Account
           </Button>
-        </div>
+        </FormSection>
       </div>
 
       <Modal isOpen={confirmDelete} onClose={() => setConfirmDelete(false)} title="Delete your account?">
-        <p className="text-sm text-white/60 mb-6">Your brand DNA, campaigns, creatives and credits will be deleted. This cannot be undone.</p>
-        <Button className="w-full" onClick={handleDelete}>Delete my account</Button>
+        <p className="mb-6 text-ink-soft">Your brand DNA, campaigns, creatives and credits will be deleted. This cannot be undone.</p>
+        <Button variant="danger" className="w-full" onClick={handleDelete}>Delete my account</Button>
       </Modal>
     </div>
   );

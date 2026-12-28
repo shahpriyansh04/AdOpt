@@ -3,18 +3,15 @@
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import Button from "@/components/ui/Button";
-import CampaignCard from "@/components/CampaignCard";
+import CampaignRow from "@/components/CampaignRow";
 import DemoBadge from "@/components/ui/DemoBadge";
+import Notice from "@/components/ui/Notice";
+import { Band } from "@/components/ui/Page";
+import { useBrand } from "@/contexts/BrandContext";
+import { ANGLES } from "@/lib/angles";
 import { apiFetch } from "@/lib/api";
 import { compact, percent, sampleMetrics } from "@/lib/sampleMetrics";
-import { Sparkles, Search, Lightbulb, Heart, Megaphone, AlertCircle, ArrowRight, Loader2 } from "lucide-react";
-
-// Angle labels and colors
-const angleConfig = {
-  educate: { label: "Educate", color: "text-blue-400", bgColor: "bg-blue-400/10", borderColor: "border-blue-400/20" },
-  inspire: { label: "Inspire", color: "text-pink-400", bgColor: "bg-pink-400/10", borderColor: "border-pink-400/20" },
-  promote: { label: "Promote", color: "text-amber-400", bgColor: "bg-amber-400/10", borderColor: "border-amber-400/20" },
-};
+import { Sparkles, Search, ArrowRight, Loader2 } from "lucide-react";
 
 // Fallback suggestions if API fails
 const fallbackSuggestions = [
@@ -40,6 +37,7 @@ const fallbackSuggestions = [
 
 export default function DashboardPage() {
   const router = useRouter();
+  const brand = useBrand();
   const [searchQuery, setSearchQuery] = useState("");
   const [suggestions, setSuggestions] = useState([]);
   const [existingCampaigns, setExistingCampaigns] = useState([]);
@@ -196,236 +194,134 @@ export default function DashboardPage() {
     }
   };
 
-  // Get icon for campaign angle
-  const getAngleIcon = (angle) => {
-    const config = angleConfig[angle] || angleConfig.educate;
-    switch (angle) {
-      case "educate":
-        return <Lightbulb className={`w-5 h-5 ${config.color}`} />;
-      case "inspire":
-        return <Heart className={`w-5 h-5 ${config.color}`} />;
-      case "promote":
-        return <Megaphone className={`w-5 h-5 ${config.color}`} />;
-      default:
-        return <Sparkles className="w-5 h-5 text-[#e8a87c]" />;
-    }
-  };
-
-  // Loading skeleton for suggestion cards
-  const SuggestionSkeleton = () => (
-    <div className="rounded-2xl bg-[#1c1924] p-6 animate-pulse">
-      <div className="flex items-center gap-2 mb-4">
-        <div className="w-8 h-8 rounded-full bg-white/10" />
-        <div className="h-4 bg-white/10 rounded w-16" />
-      </div>
-      <div className="h-6 bg-white/10 rounded mb-2 w-3/4" />
-      <div className="h-4 bg-white/5 rounded w-full" />
-    </div>
-  );
+  const stats = [
+    { label: "Active Campaigns", value: existingCampaigns.length },
+    { label: "Total Reach", value: compact(metrics.impressions), sample: true },
+    { label: "Conversion Rate", value: percent(metrics.conversionRate), sample: true },
+  ];
 
   return (
-    <div className="min-h-screen bg-[#0f0d15]">
-      <div className="max-w-5xl mx-auto px-6 py-12">
-        {/* Header with Search */}
-        <div className="mb-16 pt-8">
-          <form onSubmit={handleSearch} className="relative">
-            <div className="flex items-center gap-4">
-              {/* Command-line style search input */}
-              <div className="flex-1 relative flex items-center">
-                <Search className="absolute left-0 w-5 h-5 text-white/30 pointer-events-none" />
-                <input
-                  type="text"
-                  aria-label="Campaign idea"
-                  value={searchQuery}
-                  onChange={(e) => {
-                    setSearchQuery(e.target.value);
-                    setError(null); // Clear error when user types
-                  }}
-                  placeholder="What would you like to create today?"
-                  className="w-full py-5 pl-8 pr-4 bg-transparent border-0 border-b border-white/10 text-white text-xl placeholder:text-white/30 focus:outline-none focus:border-[rgba(232,168,124,0.5)] transition-colors"
-                />
-              </div>
-
-              {/* Create Button */}
-              <Button
-                type="button"
-                variant="outline"
-                onClick={handleCreate}
-                disabled={loading || creating || !searchQuery.trim()}
-              >
-                {creating ? (
-                  <>
-                    <Loader2 className="w-4 h-4 animate-spin" />
-                    <span>Creating...</span>
-                  </>
-                ) : (
-                  <>
-                    <Sparkles className="w-4 h-4" />
-                    <span>Create</span>
-                  </>
-                )}
-              </Button>
-            </div>
-          </form>
-          
-          {/* Error Message */}
-          {error && (
-            <div className="mt-4 p-4 rounded-2xl bg-red-500/10 border border-red-500/20">
-              <div className="flex items-start gap-3">
-                <AlertCircle className="w-5 h-5 text-red-400 flex-shrink-0 mt-0.5" />
-                <p className="text-red-400 text-sm">{error}</p>
-              </div>
-            </div>
-          )}
+    <div className="pb-16">
+      {/* Write an idea */}
+      <form onSubmit={handleSearch} className="px-5 md:px-12 pt-10 md:pt-16 pb-9 md:pb-12 flex flex-col sm:flex-row sm:items-center gap-4 sm:gap-6">
+        <div className="flex-1 relative flex items-center">
+          <Search className="absolute left-0 w-6 h-6 pointer-events-none" strokeWidth={1.6} />
+          <input
+            type="text"
+            aria-label="Campaign idea"
+            value={searchQuery}
+            onChange={(e) => {
+              setSearchQuery(e.target.value);
+              setError(null); // Clear error when user types
+            }}
+            placeholder="What would you like to create today?"
+            className="w-full py-3 pl-10 bg-transparent border-b border-line-strong focus:border-ink outline-none text-[18px] md:text-[28px] font-medium tracking-[-0.02em] text-ellipsis placeholder:text-ink-soft transition-colors"
+          />
         </div>
 
-        {/* No Brand DNA Warning */}
-        {noBrandDna && (
-          <div
-            className="mb-8 p-4 rounded-2xl bg-[#1c1924] border border-[#e8a87c]/20 opacity-0 animate-fade-in"
-            style={{ animationDelay: "0.1s", animationFillMode: "forwards" }}
-          >
-            <div className="flex items-start gap-3">
-              <AlertCircle className="w-5 h-5 text-[#e8a87c] flex-shrink-0 mt-0.5" />
-              <div>
-                <p className="text-white/80 text-sm">
-                  Complete your brand setup to get personalized campaign suggestions.
-                </p>
-                <button
-                  onClick={() => router.push("/onboarding")}
-                  className="text-[#e8a87c] text-sm mt-1 hover:underline"
-                >
-                  Start Brand Setup
-                </button>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* Section Label */}
-        <div className="mb-8 opacity-0 animate-fade-in" style={{ animationDelay: "0.2s", animationFillMode: "forwards" }}>
-          <span className="text-xs font-medium uppercase tracking-[0.08em] text-white/50">
-            {noBrandDna || genericIdeas ? "Popular campaigns" : "Suggested for your brand"}
-          </span>
-          {demoIdeas && <DemoBadge className="ml-2">Demo ideas</DemoBadge>}
-        </div>
-
-        {/* Suggestion Cards */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          {loading ? (
-            // Loading skeletons
+        <Button type="button" onClick={handleCreate} disabled={loading || creating || !searchQuery.trim()}>
+          {creating ? (
             <>
-              {[1, 2, 3].map((i) => (
-                <div
-                  key={i}
-                  className="opacity-0 animate-fade-in"
-                  style={{ animationDelay: `${0.3 + i * 0.1}s`, animationFillMode: "forwards" }}
-                >
-                  <SuggestionSkeleton />
-                </div>
-              ))}
+              <Loader2 className="w-[18px] h-[18px] animate-spin" />
+              <span>Creating...</span>
             </>
           ) : (
-            // Actual suggestions
-            suggestions.map((suggestion, index) => {
-              const config = angleConfig[suggestion.angle] || angleConfig.educate;
+            <>
+              <Sparkles className="w-[18px] h-[18px]" strokeWidth={1.6} />
+              <span>Create</span>
+            </>
+          )}
+        </Button>
+      </form>
+
+      {error && <Notice className="mx-5 md:mx-12 mb-9">{error}</Notice>}
+
+      {/* No Brand DNA Warning */}
+      {noBrandDna && (
+        <div className="mx-5 md:mx-12 mb-9 px-5 py-4 flex flex-wrap items-center justify-between gap-x-8 gap-y-3 border border-line-strong">
+          <p>Complete your brand setup to get personalized campaign suggestions.</p>
+          <button onClick={() => router.push("/onboarding")} className="min-h-10 font-medium underline underline-offset-4 decoration-line-strong hover:decoration-ink">
+            Start Brand Setup
+          </button>
+        </div>
+      )}
+
+      {/* Suggestions hang from the brand band */}
+      <Band>
+        <h2 className="font-semibold tracking-normal">{noBrandDna || genericIdeas ? "Popular campaigns" : "Suggested for your brand"}</h2>
+        {demoIdeas && <DemoBadge className="-ml-5">Demo ideas</DemoBadge>}
+        {brand.name && <span className="md:ml-auto max-w-full truncate">{brand.name}</span>}
+      </Band>
+      <div className="px-5 md:px-12 grid lg:grid-cols-3">
+        {loading
+          ? [1, 2, 3].map((i) => (
+              <div key={i} role="status" aria-label="Loading ideas" className="py-8 lg:px-8 lg:first:pl-0">
+                <div className="h-4 w-20 bg-rail animate-pulse" />
+                <div className="mt-6 h-7 w-3/4 bg-rail animate-pulse" />
+                <div className="mt-3 h-4 bg-rail animate-pulse" />
+              </div>
+            ))
+          : suggestions.map((suggestion) => {
+              const angle = ANGLES[suggestion.angle] || { label: ANGLES.educate.label, icon: Sparkles };
               return (
                 <div
                   key={suggestion.id}
-                  className="opacity-0 animate-fade-in h-full"
-                  style={{ animationDelay: `${0.3 + index * 0.1}s`, animationFillMode: "forwards" }}
+                  role="button"
+                  tabIndex={0}
+                  onKeyDown={(e) => {
+                    if (e.key !== "Enter" && e.key !== " ") return;
+                    e.preventDefault();
+                    handleSuggestionClick(suggestion);
+                  }}
+                  onClick={() => handleSuggestionClick(suggestion)}
+                  className={`group flex flex-col py-7 lg:py-8 lg:px-8 lg:first:pl-0 lg:last:pr-0 border-b lg:border-b-0 lg:border-l lg:first:border-l-0 border-line ${creating ? "opacity-50 pointer-events-none" : ""}`}
                 >
-                  <div
-                    role="button"
-                    tabIndex={0}
-                    onKeyDown={(e) => e.key === "Enter" && handleSuggestionClick(suggestion)}
-                    onClick={() => handleSuggestionClick(suggestion)}
-                    className={`h-full flex flex-col rounded-2xl bg-[#1c1924] p-6 cursor-pointer group transition-all duration-300 hover:scale-[1.02] border ${config.borderColor} hover:border-opacity-50 ${creating ? "opacity-50 pointer-events-none" : ""}`}
-                  >
-                    {/* Angle badge */}
-                    <div className="flex items-center gap-2 mb-4">
-                      <div className={`w-8 h-8 rounded-full ${config.bgColor} flex items-center justify-center`}>
-                        {getAngleIcon(suggestion.angle)}
-                      </div>
-                      <span className={`text-xs font-medium uppercase tracking-wider ${config.color}`}>
-                        {config.label}
-                      </span>
-                    </div>
-
-                    {/* Title */}
-                    <h3 className="text-lg font-medium text-white mb-2 group-hover:text-[#e8a87c] transition-colors">
-                      {suggestion.title}
-                    </h3>
-
-                    {/* Subtitle */}
-                    <p className="text-sm text-white/50 flex-grow">
-                      {suggestion.subtitle}
-                    </p>
-
-                    {/* Action hint */}
-                    <div className="flex items-center gap-1 text-white/30 group-hover:text-[#e8a87c]/70 transition-colors mt-4">
-                      {creating ? (
-                        <>
-                          <Loader2 className="w-3 h-3 animate-spin" />
-                          <span className="text-xs">Creating...</span>
-                        </>
-                      ) : (
-                        <>
-                          <span className="text-xs">Start campaign</span>
-                          <ArrowRight className="w-3 h-3" />
-                        </>
-                      )}
-                    </div>
-                  </div>
+                  <span className="flex items-center gap-2 text-sm">
+                    <angle.icon className="w-[17px] h-[17px]" strokeWidth={1.6} />
+                    {angle.label}
+                  </span>
+                  <h3 className="mt-4 lg:mt-5 text-[23px] leading-[1.2] font-medium tracking-[-0.02em]">{suggestion.title}</h3>
+                  <p className="mt-2.5 mb-5 text-[15px] text-ink-soft">{suggestion.subtitle}</p>
+                  <span className="mt-auto flex items-center gap-2 text-[15px] font-medium underline-offset-4 group-hover:underline">
+                    {creating ? (
+                      <>
+                        <Loader2 className="w-4 h-4 animate-spin" />
+                        Creating...
+                      </>
+                    ) : (
+                      <>
+                        Start campaign
+                        <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-1" strokeWidth={1.6} />
+                      </>
+                    )}
+                  </span>
                 </div>
               );
-            })
-          )}
-        </div>
-
-        {/* Existing Campaigns Section */}
-        {existingCampaigns.length > 0 && (
-          <>
-            <div className="mt-16 mb-8 opacity-0 animate-fade-in" style={{ animationDelay: "0.6s", animationFillMode: "forwards" }}>
-              <span className="text-xs font-medium uppercase tracking-[0.08em] text-white/50">
-                Your Campaigns ({existingCampaigns.length})
-              </span>
-            </div>
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-16">
-              {existingCampaigns.map((campaign) => (
-                <CampaignCard key={campaign.id} campaign={campaign} />
-              ))}
-            </div>
-          </>
-        )}
-
-        {/* Quick Stats */}
-        <div className="mt-16 grid grid-cols-1 md:grid-cols-3 gap-6">
-          <div
-            className="bg-[#1c1924] rounded-3xl p-6 opacity-0 animate-fade-in"
-            style={{ animationDelay: `${0.6 + existingCampaigns.length * 0.1}s`, animationFillMode: "forwards" }}
-          >
-            <span className="text-xs font-medium uppercase tracking-[0.08em] text-white/50">Active Campaigns</span>
-            <p className="text-4xl font-light text-white mt-3">{existingCampaigns.length}</p>
-          </div>
-          <div
-            className="bg-[#1c1924] rounded-3xl p-6 opacity-0 animate-fade-in"
-            style={{ animationDelay: `${0.7 + existingCampaigns.length * 0.1}s`, animationFillMode: "forwards" }}
-          >
-            <span className="text-xs font-medium uppercase tracking-[0.08em] text-white/50">Total Reach</span>
-            <DemoBadge className="ml-2">Sample data</DemoBadge>
-            <p className="text-4xl font-light text-white mt-3">{compact(metrics.impressions)}</p>
-          </div>
-          <div
-            className="bg-[#1c1924] rounded-3xl p-6 opacity-0 animate-fade-in"
-            style={{ animationDelay: `${0.8 + existingCampaigns.length * 0.1}s`, animationFillMode: "forwards" }}
-          >
-            <span className="text-xs font-medium uppercase tracking-[0.08em] text-white/50">Conversion Rate</span>
-            <DemoBadge className="ml-2">Sample data</DemoBadge>
-            <p className="text-4xl font-light bg-gradient-to-r from-[#e8a87c] to-[#f5c9a8] bg-clip-text text-transparent mt-3">{percent(metrics.conversionRate)}</p>
-          </div>
-        </div>
+            })}
       </div>
+
+      {/* Existing Campaigns Section */}
+      {existingCampaigns.length > 0 && (
+        <section className="mt-12 md:mt-16 px-5 md:px-12">
+          <h2 className="pb-4 border-b border-line-strong text-xl font-medium">Your Campaigns ({existingCampaigns.length})</h2>
+          {existingCampaigns.map((campaign) => (
+            <CampaignRow key={campaign.id} campaign={campaign} />
+          ))}
+        </section>
+      )}
+
+      {/* Quick Stats */}
+      <dl className="mt-12 md:mt-16 mx-5 md:mx-12 grid sm:grid-cols-3 gap-y-6 pt-6 border-t border-line-strong">
+        {stats.map(({ label, value, sample }) => (
+          <div key={label} className="flex sm:flex-col items-baseline justify-between sm:justify-start gap-x-4 gap-y-1">
+            <dt className="min-h-[27px] flex flex-wrap items-center gap-x-2.5 gap-y-1 text-sm text-ink-soft">
+              {label}
+              {sample && <DemoBadge>Sample data</DemoBadge>}
+            </dt>
+            <dd className="text-[28px] md:text-[34px] leading-tight font-medium tracking-[-0.03em]">{value}</dd>
+          </div>
+        ))}
+      </dl>
     </div>
   );
 }

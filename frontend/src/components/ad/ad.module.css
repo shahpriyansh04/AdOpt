@@ -52,6 +52,7 @@
   margin-top: 2cqw;
   font-size: max(12px, 4.1cqw);
   line-height: 1.42;
+  text-wrap: pretty;
   overflow-wrap: anywhere;
 }
 

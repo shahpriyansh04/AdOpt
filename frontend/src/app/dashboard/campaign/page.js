@@ -2,13 +2,16 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import CampaignCard from "@/components/CampaignCard";
+import CampaignRow from "@/components/CampaignRow";
 import Button from "@/components/ui/Button";
 import Notice from "@/components/ui/Notice";
+import { Band, PageHeader } from "@/components/ui/Page";
+import { useBrand } from "@/contexts/BrandContext";
 import { apiJson } from "@/lib/api";
 
 export default function CampaignsPage() {
   const router = useRouter();
+  const brand = useBrand();
   const [campaigns, setCampaigns] = useState(null);
   const [error, setError] = useState(null);
 
@@ -19,17 +22,26 @@ export default function CampaignsPage() {
   }, []);
 
   return (
-    <div className="max-w-6xl mx-auto px-6 py-12">
-      <div className="flex items-center justify-between gap-4 mb-10">
-        <h1 className="text-3xl font-serif text-[#faf6f1]">Campaigns</h1>
-        <Button onClick={() => router.push("/dashboard/new")}>New campaign</Button>
-      </div>
-      {error && <Notice>{error}</Notice>}
-      {campaigns?.length === 0 && (
-        <p className="text-white/50">No campaigns yet. Start from a suggestion on Home or write your own brief.</p>
-      )}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-        {campaigns?.map((campaign) => <CampaignCard key={campaign.id} campaign={campaign} />)}
+    <div className="pb-16">
+      <PageHeader title="Campaigns" action={<Button onClick={() => router.push("/dashboard/new")}>New campaign</Button>} />
+      <Band>{brand.name && <span className="font-semibold">{brand.name}</span>}</Band>
+
+      <div className="px-5 md:px-12">
+        {error && <Notice className="mt-8">{error}</Notice>}
+        {!campaigns && !error && (
+          <div role="status" aria-label="Loading campaigns">
+            {[1, 2, 3].map((i) => (
+              <div key={i} className="py-6 border-b border-line">
+                <div className="h-6 max-w-sm bg-rail animate-pulse" />
+                <div className="mt-2.5 h-4 max-w-lg bg-rail animate-pulse" />
+              </div>
+            ))}
+          </div>
+        )}
+        {campaigns?.length === 0 && (
+          <p className="py-14 max-w-[40ch] text-xl leading-snug font-medium">No campaigns yet. Start from a suggestion on Home or write your own brief.</p>
+        )}
+        {campaigns?.map((campaign) => <CampaignRow key={campaign.id} campaign={campaign} />)}
       </div>
     </div>
   );
