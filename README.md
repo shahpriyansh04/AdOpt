@@ -1,0 +1,125 @@
+# AdOpt
+
+Paste your website, add your Instagram handle, and get ad campaigns that look like your brand.
+
+![A campaign in AdOpt with three creatives](docs/screenshots/campaign.webp)
+
+*Screenshots use an invented brand and placeholder images.*
+
+[What we built](#what-we-built) · [Tech stack and why](#tech-stack-and-why) · [Decisions](#decisions-worth-explaining) · [Limits](#limits) · [Run it](#run-it-locally)
+
+## The problem
+
+General AI tools write ads that could belong to anyone. To get something on-brand you have to describe your colours, tone and values each time. AdOpt reads them from what the brand has already published, stores them once as its "brand DNA", and puts them into every prompt.
+
+## What we built
+
+```mermaid
+flowchart LR
+  U[Next.js app] --> A[Express API]
+  A --> S[Playwright crawler]
+  S --> G[Gemini]
+  A --> G
+  G --> C[Cloudinary images]
+  A --> D[(SQLite)]
+  P[Dodo Payments] -->|signed webhook| A
+```
+
+### 1. Brand DNA from a website
+
+![Brand DNA page](docs/screenshots/dna.webp)
+
+- The crawler opens the site in a real browser and follows internal links, up to 10 pages and 50 images.
+- It reads fonts and colours from the rendered page, so it sees what visitors see.
+- For the palette, it shrinks a screenshot to 100×100, groups similar colours and keeps the five most common.
+- Gemini turns the text into a summary, tagline, tone, values and visual style, returned as JSON.
+- If the browser can't load the site, AdOpt falls back to the plain HTML and its preview images.
+- Instagram posts are analysed separately, then merged with the website into one profile.
+
+### 2. Campaign ideas
+
+AdOpt suggests three campaigns from the brand DNA, each with a different angle: **educate**, **inspire** and **promote**. You can also start from your own brief.
+
+### 3. Creatives for each format
+
+Every format has its own rules, which go into the prompt:
+
+| Format | Headline | Description | Extras |
+|---|---|---|---|
+| Instagram feed, story, reel | 40 characters | 125 | 30-character button |
+| Google Display | 30 | 90 | |
+| Google Discovery | 40 | 90 | |
+| Google Search | 30 | 90 | 3 more headlines, 2 more descriptions, no image |
+
+### 4. Editor
+
+![Creative editor](docs/screenshots/editor.webp)
+
+Change the copy, hide parts of the ad, or replace the image.
+
+### 5. Credits and payments
+
+Each creative costs one credit, taken only after it has been generated. Credits are sold through Dodo Payments. The balance sits on the user, and every change is also written to a transactions table.
+
+## Tech stack and why
+
+| Technology | What it does here | Why it fits |
+|---|---|---|
+| **Next.js 16, React 19** | Landing page, onboarding, dashboard and editor | File-based routes suit an app with many separate screens, and the editor needs React's live state |
+| **Express** | API, background crawls, webhooks | Crawls run long after the request ends, which suits a long-running server better than short serverless functions |
+| **Playwright** | Opens and reads brand websites | Many sites build their page with JavaScript. A plain download would miss the text, fonts and colours |
+| **sharp** | Finds the colour palette | Fast resizing, and counting pixels gives a repeatable palette without paying for a model call |
+| **Gemini** | Brand analysis, copy and images | One provider and one key cover both text and images |
+| **SQLite** (better-sqlite3) | Users, brands, campaigns, credits | One server and few writes, so there is no database server to run. WAL mode lets reads continue during a write |
+| **Cloudinary** | Stores generated images | Keeps large files out of the database and serves them by URL |
+| **Dodo Payments** | Checkout for credits | Hosted checkout, so card details never reach this server |
+| **JWT, bcrypt** | Accounts | Sessions need no storage, and passwords are stored as hashes |
+
+## Decisions worth explaining
+
+- **The crawl runs in the background.** Reading ten pages takes too long for one request. The API answers at once with a job ID, and the app checks its progress.
+- **Images are generated without text.** The copy is placed on top by the app. It stays sharp and editable, and changing a headline doesn't need a new image.
+- **A payment counts once.** Payment providers can send the same webhook twice, so each payment ID is recorded and repeats are ignored. The signature is checked against the raw request body before anything else happens.
+- **Suggestions are saved.** Opening the dashboard again doesn't call the model again.
+
+## Limits
+
+- Crawls run inside the API process without a queue. A restart during a crawl loses it.
+- SQLite ties the app to one server. More servers would need a shared database such as Postgres.
+- Some sites block automated browsers, so their brand DNA has less detail.
+
+## Run it locally
+
+You need Node.js 20.6 or later. Put your own values in `backend/.env`:
+
+| Variable | Used for |
+|---|---|
+| `JWT_SECRET` | Signing sessions |
+| `GEMINI_API_KEY` | Brand analysis, copy and images |
+| `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` | Image storage |
+| `DODO_API_KEY`, `DODO_WEBHOOK_SECRET`, `DODO_ENVIRONMENT` | Payments |
+| `CORS_ORIGIN` | Frontend address, `http://localhost:3000` by default |
+
+Start the API on port 4000:
+
+```sh
+cd backend
+npm install
+npx playwright install chromium
+npm run dev
+```
+
+In a second terminal, start the app on port 3000:
+
+```sh
+cd frontend
+npm install
+npm run dev
+```
+
+If the API runs elsewhere, set `NEXT_PUBLIC_API_BASE`.
+
+## More
+
+- [Backend notes](backend/README.md)
+- [Database schema](backend/DATABASE_SCHEMA.md)
