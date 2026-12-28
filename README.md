@@ -2,7 +2,7 @@
 
 Paste your website, add your Instagram handle, and get ad campaigns that look like your brand.
 
-`Next.js` `Express` `Gemini` `SQLite`
+`Next.js` `React` `Tailwind CSS` `Node.js` `Express` `SQLite` `Gemini` `Playwright` `sharp` `Cloudinary` `Dodo Payments` `JWT`
 
 ![A campaign in AdOpt with three creatives](docs/screenshots/campaign.webp)
 
