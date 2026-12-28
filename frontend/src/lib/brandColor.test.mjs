@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { bandColors, contrast, pickBrandColor } from "./brandColor.js";
+import { bandColors, pickBrandColor } from "./brandColor.js";
+import { contrast } from "./color.js";
 
 const saturation = (hex) => {
   const rgb = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
@@ -8,7 +9,8 @@ const saturation = (hex) => {
 };
 
 function assertReadable(palette) {
-  const { band, tint, ink } = bandColors(palette);
+  const { band, tint, deep, ink } = bandColors(palette);
+  assert.ok(contrast("#ffffff", deep) >= 7);
   for (const background of [band, tint]) {
     assert.match(background, /^#[0-9a-f]{6}$/);
     const ratio = contrast(ink, background);
