@@ -4,9 +4,15 @@ Paste your website, add your Instagram handle, and get ad campaigns that look li
 
 `Next.js` `React` `Tailwind CSS` `Node.js` `Express` `SQLite` `Gemini` `Playwright` `sharp` `Cloudinary` `Dodo Payments` `JWT`
 
-![A campaign in AdOpt with three creatives](docs/screenshots/campaign.webp)
+![A campaign in AdOpt with creatives in several formats](docs/screenshots/campaign.webp)
 
-[What we built](#what-we-built) · [Tech stack and why](#tech-stack-and-why) · [Decisions](#decisions-worth-explaining) · [Limits](#limits) · [Run it](#run-it-locally)
+[Demo](#demo) · [What we built](#what-we-built) · [Tech stack and why](#tech-stack-and-why) · [Decisions](#decisions-worth-explaining) · [Limits](#limits) · [Run it](#run-it-locally)
+
+## Demo
+
+[![AdOpt demo, looping preview](docs/demo/preview.webp)](docs/demo/adopt-demo.mp4)
+
+[Watch the full demo](docs/demo/adopt-demo.mp4) (3 min 34 s, 1440p, no sound). Recorded without API keys: the website crawl, colours, fonts, editor and credits are real. AI text and images, Instagram, payments and metrics are simulated and labelled. The brand is fictional.
 
 ## The problem
 
