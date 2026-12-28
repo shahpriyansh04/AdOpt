@@ -1,55 +1,46 @@
-# AdOpt Backend (Express + SQLite)
+# AdOpt backend
 
-## Setup
+Express and SQLite. The tables are created when the server starts.
 
-1. Create `.env` in this folder (see variables below).
-2. Install deps and run the server:
-
-```bash
-# from repository root
-cd backend
+```sh
 npm install
+npx playwright install chromium
+cp .env.example .env
 npm run dev
 ```
 
-Server runs at `http://localhost:${PORT:-4000}`.
-
-## Environment variables
-
-- `PORT`: default `4000`
-- `CORS_ORIGIN`: comma-separated list, default `http://localhost:3000`
-- `JWT_SECRET`: secret for JWT signing
-- `SQLITE_DIR`: directory for sqlite file, default `.data`
-- `SQLITE_FILE`: filename, default `adopt.sqlite`
-- `N8N_GENERATE_AD_URL`: your n8n webhook URL to generate ads
-  - Format: `https://your-n8n-instance.com/webhook/generate-ad` or `https://your-n8n-instance.com/webhook/generate-ad/...`
-  - **Important**: The workflow must be **ACTIVATED** in n8n for the webhook to work
-- `N8N_API_KEY` (optional): if your n8n needs an API key, it will be sent as `X-N8N-API-KEY`
-
-## Troubleshooting n8n Webhook Issues
-
-If you see "The requested webhook 'generate-ad' is not registered":
-
-1. **Activate the workflow**: In n8n, make sure your webhook workflow is **ACTIVATED** (toggle the switch in the top right)
-2. **Check webhook URL**: Verify your `N8N_GENERATE_AD_URL` matches the webhook URL shown in n8n
-   - Click on the Webhook node in your workflow
-   - Copy the "Production URL" or "Test URL" (use Production for production)
-   - Make sure it's the full URL including the `/webhook/...` path
-3. **Check webhook path**: The webhook path/name in the URL must match what's configured in n8n
-4. **Test the webhook**: Try calling the webhook URL directly with a POST request to verify it works
-5. **Check n8n API key**: If your n8n instance requires authentication, make sure `N8N_API_KEY` is set correctly
+The server listens on port 4000, or on `PORT`. [.env.example](.env.example) describes every variable.
 
 ## API
 
-- `POST /api/auth/signup` { email, password, name? } → { user, token }
-- `POST /api/auth/login` { email, password } → { user, token }
-- `GET /api/ads` (Bearer token) → { ads: [...] }
-- `POST /api/ads/create` (Bearer token)
-  - Body: { productName, aboutProduct?, mainMessage (advertisement goal)?, targetAudience?, tone, includeCta?, ctaText?, images?[] }
-  - Server forwards to n8n with: { brand, product: productName, goal: "Increase brand awareness", audience: targetAudience || "Young Genz boys", tone }
-  - Persists ad and returns summary { id, headline, body, cta, imageUrl, n8n }
-- `GET /api/proxy-image?url=...` → streams image from n8n (adds X-N8N-API-KEY if set)
+Routes marked (auth) need `Authorization: Bearer <token>`. AI routes also accept `X-Gemini-Key`, a user's own Gemini key. The server uses it for that request only and does not store or log it.
+
+| Route | What it does |
+|---|---|
+| `GET /health` | Health check |
+| `POST /api/auth/signup`, `/login` | Returns `{ user, token }` |
+| `GET, PATCH, DELETE /api/auth/me` (auth) | Read, change or delete the account |
+| `DELETE /api/auth/me/data` (auth) | Delete brand data, keep the account and credits |
+| `GET /api/ai/status` | `own-key`, `server-key` or `demo` |
+| `POST /api/ai/verify` (auth) | Check a Gemini key |
+| `POST /api/v1/onboarding/initiate` (auth) | Start a crawl, returns a `job_id` |
+| `GET /api/v1/onboarding/status/:job_id` (auth) | Progress, then the brand DNA |
+| `POST /api/v1/onboarding/instagram` (auth) | Analyse an Instagram account |
+| `GET /api/v1/onboarding/user-status` (auth) | Whether the user has brand DNA |
+| `GET, DELETE /api/v1/campaigns/suggestions` (auth) | Campaign ideas |
+| `POST /api/v1/campaigns/generate` (auth) | Turn a brief into a campaign |
+| `GET, POST /api/v1/campaigns`, `GET /:id` (auth) | Campaigns |
+| `POST /api/v1/campaigns/:id/creatives` (auth) | Generate a creative, 1 credit |
+| `GET, PATCH .../creatives/:id` (auth) | Read or edit a creative |
+| `POST .../creatives/:id/image` (auth) | Replace its image, 1 credit |
+| `GET /api/payments/packages`, `/credits` (auth) | Packages, balance and history |
+| `POST /api/payments/checkout` (auth) | Start a Dodo checkout |
+| `POST /api/payments/demo-checkout` (auth) | Simulated purchase, only with `ENABLE_DEMO_PAYMENTS=true` |
+| `POST /api/webhooks/dodo` | Signed payment events |
+| `GET /api/proxy-image?url=` | Shows images from crawled sites |
 
 ## Notes
-- SQLite schema auto-creates on startup.
-- For production, set strong `JWT_SECRET` and consider moving to a managed DB.
+
+- **Crawling is limited to public addresses.** Chromium, the plain HTML fallback and the image proxy all refuse private and reserved IP addresses, also after a redirect ([src/lib/net.js](src/lib/net.js)).
+- **Demo answers** are built in [src/services/demo.js](src/services/demo.js) and [src/services/demoImage.js](src/services/demoImage.js). They are used only when there is no key. A provider error is always shown as an error.
+- `2XvkpXV6QXiqNG3n-GenAI_Ad_Creation.json` is an earlier n8n version of the ad workflow, kept for reference. Nothing uses it.

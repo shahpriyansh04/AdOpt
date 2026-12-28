@@ -1,0 +1,41 @@
+# Render blueprint for the API. The frontend goes to Vercel with frontend/ as its root directory.
+services:
+  - type: web
+    name: adopt-api
+    runtime: docker
+    rootDir: backend
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    # Disks need a paid plan. Chromium needs memory: see "Deploy" in the README.
+    plan: standard
+    healthCheckPath: /health
+    disk:
+      name: adopt-data
+      mountPath: /var/data
+      sizeGB: 1
+    envVars:
+      - key: SQLITE_DIR # generated images are kept in its uploads folder
+        value: /var/data
+      - key: JWT_SECRET
+        generateValue: true
+      - key: CORS_ORIGIN # the Vercel address, for example https://adopt.vercel.app
+        sync: false
+      - key: SIGNUP_CREDITS
+        value: "10"
+      - key: ENABLE_DEMO_PAYMENTS # "true" gives free credits to everyone
+        value: "false"
+      # Optional. Leave empty for demo mode and users' own keys.
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: CLOUDINARY_CLOUD_NAME
+        sync: false
+      - key: CLOUDINARY_API_KEY
+        sync: false
+      - key: CLOUDINARY_API_SECRET
+        sync: false
+      - key: DODO_API_KEY
+        sync: false
+      - key: DODO_WEBHOOK_SECRET
+        sync: false
+      - key: DODO_ENVIRONMENT # test_mode or live_mode
+        value: test_mode

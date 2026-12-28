@@ -1,5 +1,7 @@
 # Database Schema Documentation
 
+> The `ads` table belongs to the earlier n8n version. Current code does not use it, see `src/lib/db.js` for all tables.
+
 ## Overview
 The application uses **SQLite** as the database system, managed through `better-sqlite3`. The database file is stored in the `.data` directory (configurable via `SQLITE_DIR` environment variable) with the default filename `adopt.sqlite` (configurable via `SQLITE_FILE` environment variable).
 
