@@ -4,8 +4,6 @@ Paste your website, add your Instagram handle, and get ad campaigns that look li
 
 ![A campaign in AdOpt with three creatives](docs/screenshots/campaign.webp)
 
-*Screenshots use an invented brand and placeholder images.*
-
 [What we built](#what-we-built) · [Tech stack and why](#tech-stack-and-why) · [Decisions](#decisions-worth-explaining) · [Limits](#limits) · [Run it](#run-it-locally)
 
 ## The problem
