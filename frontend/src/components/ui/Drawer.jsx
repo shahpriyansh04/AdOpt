@@ -1,79 +1,68 @@
 "use client";
 
-import { useEffect, useCallback } from "react";
 import { X } from "lucide-react";
+import { useDialog } from "@/lib/useDialog";
 
 export default function Drawer({ 
   isOpen, 
   onClose, 
   title,
   children,
+  footer,
   position = "right",
   className = "" 
 }) {
-  const handleEscape = useCallback((e) => {
-    if (e.key === "Escape") onClose?.();
-  }, [onClose]);
-
-  useEffect(() => {
-    if (isOpen) {
-      document.addEventListener("keydown", handleEscape);
-      document.body.style.overflow = "hidden";
-    }
-    return () => {
-      document.removeEventListener("keydown", handleEscape);
-      document.body.style.overflow = "";
-    };
-  }, [isOpen, handleEscape]);
+  const ref = useDialog(isOpen, onClose);
 
   return (
     <>
-      {/* Backdrop */}
       <div 
-        className={`fixed inset-0 z-40 bg-black/50 transition-opacity duration-300 ${
+        className={`fixed inset-0 z-40 bg-[#1e241f]/45 transition-opacity duration-250 ${
           isOpen ? "opacity-100" : "opacity-0 pointer-events-none"
         }`}
         onClick={onClose}
       />
       
-      {/* Drawer */}
       <div 
+        ref={ref}
+        tabIndex={-1}
         role="dialog"
+        aria-modal={isOpen}
         aria-label={title}
-        className={`fixed z-50 top-0 ${position === "right" ? "right-0" : "left-0"} h-full w-80 bg-[#171520] shadow-[-10px_0_40px_rgba(0,0,0,0.5)] transition-[transform,visibility] duration-300 ease-out ${
+        className={`fixed z-50 top-0 ${position === "right" ? "right-0" : "left-0"} h-dvh w-80 max-w-[85vw] flex flex-col bg-raised text-ink outline-none transition-[transform,visibility] duration-250 ease-out ${
           isOpen 
-            ? "translate-x-0" 
+            ? "translate-x-0 shadow-[0_24px_60px_rgba(30,36,31,0.28)]" 
             : `invisible ${position === "right" ? "translate-x-full" : "-translate-x-full"}`
         } ${className}`}
       >
-        {/* Header */}
-        <div className="flex items-center justify-between p-6 border-b border-white/5">
+        <div className="flex items-center justify-between px-6 py-5 border-b border-line">
           {title && (
-            <h2 className="text-lg font-medium text-white">{title}</h2>
+            <h2 className="text-xl font-medium">{title}</h2>
           )}
           <button
             onClick={onClose}
             aria-label="Close"
-            className="p-2 rounded-lg hover:bg-white/5 transition-colors text-white/60 hover:text-white"
+            className="-mr-2.5 p-2.5 rounded-control text-ink-soft hover:bg-hover hover:text-ink transition-colors"
           >
-            <X className="w-5 h-5" />
+            <X className="w-5 h-5" strokeWidth={1.6} />
           </button>
         </div>
         
-        {/* Content */}
-        <div className="p-6 overflow-y-auto h-[calc(100%-80px)]">
+        <div className="flex-1 px-6 py-5 overflow-y-auto">
           {children}
         </div>
+        {footer && <div className="px-6 py-5 text-xs text-ink-soft">{footer}</div>}
       </div>
     </>
   );
 }
 
-export function DrawerItem({ children, onClick, className = "" }) {
+export function DrawerItem({ children, onClick, tone = "default" }) {
+  const tones = { default: "text-ink", quiet: "text-sm text-ink-soft hover:text-ink", danger: "text-danger" };
   return (
     <button
       onClick={onClick}
-      className={`w-full text-left py-3 text-white/80 hover:text-white transition-colors ${className}`}
+      className={`-mx-3 w-[calc(100%+1.5rem)] px-3 py-2.5 text-left rounded-control hover:bg-hover transition-colors ${tones[tone]}`}
     >
       {children}
     </button>
@@ -81,5 +70,5 @@ export function DrawerItem({ children, onClick, className = "" }) {
 }
 
 export function DrawerSeparator() {
-  return <div className="h-px bg-white/5 my-4" />;
+  return <div className="h-px bg-line my-4" />;
 }

@@ -4,17 +4,40 @@
 @custom-variant dark (&:is(.dark *));
 
 /* ═══════════════════════════════════════════════════════════════════════════
-   AdOpt Design System — "Dusk & Ember"
-   
-   Core Aesthetic: Deep indigo nights with warm amber ember accents
-   Typography: Serif (Libre Baskerville) for headings, Sans (Outfit) for UI
+   AdOpt design tokens: quiet grey page, dark ink, square corners. The only
+   other colour is --band, taken from the signed-in brand (lib/brandColor.js).
+
+   Pages that still have the old dark look sit inside `.legacy`, which gives the
+   same tokens their old values. Remove it when the last page has moved.
    ═══════════════════════════════════════════════════════════════════════════ */
 
 @theme inline {
+  --color-paper: var(--paper);
+  --color-surface: var(--surface);
+  --color-rail: var(--rail);
+  --color-raised: var(--raised);
+  --color-ink: var(--ink);
+  --color-ink-soft: var(--ink-soft);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-solid: var(--solid);
+  --color-solid-hover: var(--solid-hover);
+  --color-on-solid: var(--on-solid);
+  --color-hover: var(--hover);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+  --color-band: var(--band);
+  --color-band-tint: var(--band-tint);
+  --color-band-ink: var(--band-ink);
   --color-background: var(--background);
   --color-foreground: var(--foreground);
+  --radius-control: var(--control-radius);
+  --radius-panel: var(--panel-radius);
   --font-serif: var(--font-libre);
-  --font-sans: var(--font-outfit);
+  --font-sans: var(--font-ui);
+  --font-ad: var(--font-young-serif);
   --radius-sm: 8px;
   --radius-md: 12px;
   --radius-lg: 16px;
@@ -24,43 +47,61 @@
 }
 
 :root {
-  /* Dusk & Ember Base - Deep Indigo */
+  --font-ui: var(--font-schibsted), var(--font-schibsted-ext), system-ui, sans-serif;
+
+  --paper: #edeeec;
+  --surface: #f5f6f4;
+  --rail: #e5e7e3;
+  --raised: #fbfcfa;
+  --ink: #252b26;
+  --ink-soft: #566058;
+  --line: #cdd1ca;
+  --line-strong: #7f897d;
+  --solid: #2c342e;
+  --solid-hover: #3d483f;
+  --on-solid: #f4f5f3;
+  --hover: rgba(37, 43, 38, 0.07);
+  --danger: #8f3325;
+  --danger-soft: #f2e4df;
+  --success: #2f5d3c;
+  --success-soft: #e0eadf;
+  --selection: #c9cfc4;
+  --band: #aeb3ab;
+  --band-tint: #cacdc9;
+  --band-ink: #1e241f;
+  --control-radius: 0px;
+  --panel-radius: 0px;
+
+  /* Old look, read by the pages inside .legacy */
   --background: #0f0d15;
-  --background-elevated: #171520;
   --foreground: #faf6f1;
-  
-  /* Card & Surface */
-  --card: #1c1924;
-  --card-foreground: #faf6f1;
-  
-  /* Primary - Warm Amber/Copper */
-  --primary: #e8a87c;
-  --primary-hover: #f0b88a;
-  --primary-foreground: #0f0d15;
-  
-  /* Secondary - Soft Lavender */
-  --secondary: #252230;
-  --secondary-foreground: #faf6f1;
-  
-  /* Muted */
-  --muted: #252230;
-  --muted-foreground: rgba(250, 246, 241, 0.5);
-  
-  /* Accent - Coral */
-  --accent: #f5b9a8;
-  --accent-secondary: #c7b8ea;
-  
-  /* Border & Input */
-  --border: rgba(250, 246, 241, 0.08);
-  --input: rgba(250, 246, 241, 0.05);
-  --ring: rgba(232, 168, 124, 0.4);
-  
-  /* Destructive */
-  --destructive: #ef6b6b;
-  
-  /* Glow Effects */
-  --glow-primary: 0 0 40px rgba(232, 168, 124, 0.25);
-  --glow-soft: 0 0 60px rgba(232, 168, 124, 0.15);
+}
+
+.legacy {
+  --font-ui: var(--font-outfit), system-ui, sans-serif;
+  --surface: #0f0d15;
+  --raised: #171520;
+  --ink: #faf6f1;
+  --ink-soft: rgba(250, 246, 241, 0.6);
+  --line: rgba(250, 246, 241, 0.08);
+  --line-strong: rgba(250, 246, 241, 0.3);
+  --solid: #e8a87c;
+  --solid-hover: #f0b88a;
+  --on-solid: #0f0d15;
+  --hover: rgba(250, 246, 241, 0.06);
+  --danger: #f08a8a;
+  --danger-soft: #2b1a22;
+  --success: #7fd29a;
+  --success-soft: #17281f;
+  --selection: rgba(232, 168, 124, 0.3);
+  --control-radius: 9999px;
+  --panel-radius: 24px;
+
+  min-height: 100vh;
+  overflow: auto;
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-ui);
 }
 
 /* ═══════════════════════════════════════════════════════════════════════════
@@ -69,41 +110,38 @@
 
 @layer base {
   * {
-    border-color: var(--border);
+    border-color: var(--line);
     box-sizing: border-box;
   }
-  
-  html {
-    scroll-behavior: smooth;
-  }
-  
+
   body {
-    background: var(--background);
-    color: var(--foreground);
+    background: var(--surface);
+    color: var(--ink);
     min-height: 100vh;
-    font-family: var(--font-outfit), system-ui, sans-serif;
+    font-family: var(--font-ui);
+    line-height: 1.45;
     -webkit-font-smoothing: antialiased;
   }
-  
+
   h1, h2, h3, h4, h5, h6 {
+    letter-spacing: -0.012em;
+    text-wrap: balance;
+  }
+
+  .legacy :is(h1, h2, h3, h4, h5, h6) {
     font-family: var(--font-libre), Georgia, serif;
     font-weight: 400;
     letter-spacing: -0.01em;
+  }
+
+  button:not(:disabled), [role="button"], select {
+    cursor: pointer;
   }
 }
 
 /* ═══════════════════════════════════════════════════════════════════════════
    Animations
    ═══════════════════════════════════════════════════════════════════════════ */
-
-@keyframes float {
-  0%, 100% {
-    transform: translateY(0px);
-  }
-  50% {
-    transform: translateY(-10px);
-  }
-}
 
 @keyframes glow-pulse {
   0%, 100% {
@@ -147,14 +185,6 @@
   }
 }
 
-.animate-float {
-  animation: float 4s ease-in-out infinite;
-}
-
-.animate-glow-pulse {
-  animation: glow-pulse 3s ease-in-out infinite;
-}
-
 .animate-fade-in {
   animation: fade-in 0.5s ease-out forwards;
 }
@@ -163,34 +193,55 @@
   animation: scale-in 0.3s ease-out forwards;
 }
 
+.animate-overlay {
+  animation: overlay-in 0.2s ease-out;
+}
+
+.animate-dialog {
+  animation: dialog-in 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes overlay-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes dialog-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+
 /* ═══════════════════════════════════════════════════════════════════════════
-   Scrollbar & Selection
+   Scrollbar, selection, focus, motion
    ═══════════════════════════════════════════════════════════════════════════ */
 
-::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
-}
-
-::-webkit-scrollbar-track {
-  background: rgba(250, 246, 241, 0.02);
-}
-
-::-webkit-scrollbar-thumb {
-  background: rgba(250, 246, 241, 0.1);
-  border-radius: 3px;
-}
-
-::-webkit-scrollbar-thumb:hover {
-  background: rgba(250, 246, 241, 0.15);
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--line-strong) transparent;
 }
 
 ::selection {
-  background: rgba(232, 168, 124, 0.3);
-  color: #fff;
+  background: var(--selection);
+  color: var(--ink);
 }
 
 :focus-visible {
-  outline: 2px solid rgba(232, 168, 124, 0.5);
+  outline: 2px solid var(--ink);
   outline-offset: 2px;
+}
+
+.legacy :focus-visible {
+  outline-color: rgba(232, 168, 124, 0.5);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

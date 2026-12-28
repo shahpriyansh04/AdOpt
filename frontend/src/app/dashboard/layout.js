@@ -8,7 +8,9 @@ import Button from "@/components/ui/Button";
 import Modal from "@/components/ui/Modal";
 import Notice from "@/components/ui/Notice";
 import { useAuth } from "@/contexts/AuthContext";
+import { BrandProvider, useBrand } from "@/contexts/BrandContext";
 import { apiJson } from "@/lib/api";
+import { bandStyle } from "@/lib/brandColor";
 import { 
   LayoutGrid, 
   Megaphone, 
@@ -16,7 +18,9 @@ import {
   Settings, 
   LogOut,
   Dna,
-  Coins
+  Coins,
+  Menu,
+  X
 } from "lucide-react";
 
 const navItems = [
@@ -27,10 +31,26 @@ const navItems = [
   { href: "/dashboard/credits", icon: Coins, label: "Credits" },
 ];
 
+// Pages that already have the new look. The rest render inside `.legacy`.
+const REDESIGNED = [/^\/dashboard\/campaign\/[^/]+$/];
+
+const navItemStyle = "w-full flex items-center gap-3 min-h-11 md:min-h-10 px-3 text-[14.5px] font-medium transition-colors";
+const navItemIdle = "text-[#465048] hover:bg-hover hover:text-ink";
+
 export default function DashboardLayout({ children }) {
+  return (
+    <BrandProvider>
+      <DashboardShell>{children}</DashboardShell>
+    </BrandProvider>
+  );
+}
+
+function DashboardShell({ children }) {
   const pathname = usePathname();
   const router = useRouter();
   const { isAuthenticated, isLoading, logout, user } = useAuth();
+  const { colors } = useBrand();
+  const [navOpen, setNavOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [confirmReset, setConfirmReset] = useState(false);
   const [resetError, setResetError] = useState(null);
@@ -41,6 +61,14 @@ export default function DashboardLayout({ children }) {
       router.push("/auth/login");
     }
   }, [isLoading, isAuthenticated, router]);
+
+  // Below the md breakpoint the navigation opens from a button
+  useEffect(() => {
+    if (!navOpen) return;
+    const onKeyDown = (e) => e.key === "Escape" && setNavOpen(false);
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [navOpen]);
 
   const openPage = (href) => () => {
     setSettingsOpen(false);
@@ -67,41 +95,47 @@ export default function DashboardLayout({ children }) {
   // Check if we're on the editor page (full screen, no sidebar)
   const isEditorPage = pathname.includes("/editor/");
 
-  // Show loading while checking auth
-  if (isLoading) {
+  // Loading while checking auth, then the redirect to login
+  if (isLoading || !isAuthenticated) {
     return (
-      <div className="min-h-screen bg-[#0f0d15] flex items-center justify-center">
-        <div className="text-white/50">Loading...</div>
-      </div>
-    );
-  }
-
-  // Don't render if not authenticated (will redirect)
-  if (!isAuthenticated) {
-    return (
-      <div className="min-h-screen bg-[#0f0d15] flex items-center justify-center">
-        <div className="text-white/50">Redirecting to login...</div>
+      <div role="status" className="min-h-screen flex items-center justify-center text-ink-soft">
+        {isLoading ? "Loading..." : "Redirecting to login..."}
       </div>
     );
   }
 
   if (isEditorPage) {
-    return <>{children}</>;
+    return <div className="legacy">{children}</div>;
   }
 
-  return (
-    <div className="min-h-screen flex bg-[#0f0d15]">
-      {/* Sidebar */}
-      <aside className="w-64 shrink-0 border-r border-white/5 bg-[#171520]/50 backdrop-blur-sm flex flex-col">
-        <div className="p-6 flex-1">
-          {/* Logo */}
-          <Link href="/dashboard" className="block mb-8">
-            <h1 className="text-2xl font-serif bg-gradient-to-r from-[#e8a87c] to-[#f5c9a8] bg-clip-text text-transparent tracking-tight">AdOpt</h1>
-            <p className="text-xs text-white/40 mt-1">Optimize. Create. Launch.</p>
-          </Link>
+  const isRedesigned = REDESIGNED.some((route) => route.test(pathname));
 
-          {/* Navigation */}
-          <nav className="space-y-1">
+  return (
+    <div className="min-h-screen md:flex" style={bandStyle(colors)}>
+      {/* Sidebar, a top bar with a menu on phones */}
+      <aside className="sticky top-0 z-30 md:z-10 shrink-0 md:w-60 md:h-dvh flex flex-col bg-rail">
+        <div className="flex items-center justify-between px-5 md:px-8 py-3 md:pt-7 md:pb-0">
+          <Link href="/dashboard" onClick={() => setNavOpen(false)} className="block">
+            <span className="block text-[27px] leading-none font-medium tracking-[-0.035em]">AdOpt</span>
+            <span className="block text-xs text-ink-soft mt-1.5">Optimize. Create. Launch.</span>
+          </Link>
+          <button
+            type="button"
+            onClick={() => setNavOpen(!navOpen)}
+            aria-expanded={navOpen}
+            aria-controls="dashboard-nav"
+            className="md:hidden inline-flex items-center gap-2 min-h-11 -mr-3 px-3 text-[14.5px] font-medium hover:bg-hover"
+          >
+            {navOpen ? <X className="w-5 h-5" strokeWidth={1.6} /> : <Menu className="w-5 h-5" strokeWidth={1.6} />}
+            Menu
+          </button>
+        </div>
+
+        <div
+          id="dashboard-nav"
+          className={`${navOpen ? "flex" : "hidden"} md:flex absolute md:static top-full inset-x-0 max-h-[calc(100dvh-4.25rem)] md:max-h-none flex-1 min-h-0 flex-col overflow-y-auto bg-rail px-2 md:px-5 pt-1 md:pt-[30px] pb-5 md:pb-6 shadow-[0_24px_40px_rgba(30,36,31,0.18)] md:shadow-none`}
+        >
+          <nav aria-label="Main" className="grid gap-[3px]">
             {navItems.map((item) => {
               const isActive = pathname === item.href || (item.href !== "/dashboard" && pathname.startsWith(item.href));
               const Icon = item.icon;
@@ -110,60 +144,46 @@ export default function DashboardLayout({ children }) {
                 <Link
                   key={item.href}
                   href={item.href}
-                  className={`flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium transition-all ${
-                    isActive 
-                      ? "bg-white/10 text-white" 
-                      : "text-white/60 hover:bg-white/5 hover:text-white"
-                  }`}
+                  onClick={() => setNavOpen(false)}
+                  aria-current={isActive ? "page" : undefined}
+                  className={`${navItemStyle} ${isActive ? "bg-band-tint text-band-ink font-semibold" : navItemIdle}`}
                 >
-                  <Icon className="w-4 h-4 flex-shrink-0" />
+                  <Icon className="w-[18px] h-[18px] shrink-0" strokeWidth={1.6} />
                   <span>{item.label}</span>
                 </Link>
               );
             })}
           </nav>
 
-          {/* Divider */}
-          <div className="my-6 h-px bg-white/5" />
+          <div className="mx-3 my-3 md:my-5 h-px shrink-0 bg-line" />
 
-          {/* Secondary Nav */}
-          <nav className="space-y-1">
+          <div className="grid gap-[3px]">
             <button
-              onClick={() => setSettingsOpen(true)}
-              className="w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium text-white/60 hover:bg-white/5 hover:text-white transition-all"
+              onClick={() => {
+                setNavOpen(false);
+                setSettingsOpen(true);
+              }}
+              className={`${navItemStyle} ${navItemIdle}`}
             >
-              <Settings className="w-4 h-4 flex-shrink-0" />
+              <Settings className="w-[18px] h-[18px] shrink-0" strokeWidth={1.6} />
               <span>Settings</span>
             </button>
-            <button
-              onClick={handleLogout}
-              className="w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium text-white/60 hover:bg-white/5 hover:text-red-400 transition-all"
-            >
-              <LogOut className="w-4 h-4 flex-shrink-0" />
+            <button onClick={handleLogout} className={`${navItemStyle} ${navItemIdle}`}>
+              <LogOut className="w-[18px] h-[18px] shrink-0" strokeWidth={1.6} />
               <span>Logout</span>
             </button>
-          </nav>
-        </div>
+          </div>
 
-        {/* User Info */}
-        <div className="p-6 pt-0">
           {user && (
-            <div className="rounded-xl bg-white/5 p-4 border border-white/5">
-              <p className="text-xs text-white/70 truncate">
-                {user.email}
-              </p>
-              {user.name && (
-                <p className="text-xs text-white/40 mt-1 truncate">
-                  {user.name}
-                </p>
-              )}
+            <div className="mt-auto px-3 pt-5 text-[13px]">
+              <p className="font-medium truncate" title={user.email}>{user.email}</p>
+              {user.name && <p className="text-xs text-ink-soft mt-0.5 truncate">{user.name}</p>}
             </div>
           )}
         </div>
       </aside>
 
-      {/* Main Content */}
-      <main className="flex-1 min-w-0 min-h-screen overflow-auto">
+      <main className={`flex-1 min-w-0 min-h-screen ${isRedesigned ? "" : "legacy"}`}>
         {children}
       </main>
 
@@ -172,43 +192,34 @@ export default function DashboardLayout({ children }) {
         isOpen={settingsOpen} 
         onClose={() => setSettingsOpen(false)}
         title="Settings"
+        footer="AdOpt v1.0.0"
       >
-        <div className="space-y-1">
-          <DrawerItem onClick={openPage("/dashboard/profile")}>Account</DrawerItem>
-          <DrawerItem>Notifications</DrawerItem>
-          <DrawerItem onClick={openPage("/dashboard/credits")}>Billing</DrawerItem>
-          <DrawerItem onClick={openPage("/dashboard/settings")}>Integrations</DrawerItem>
-        </div>
+        <DrawerItem onClick={openPage("/dashboard/profile")}>Account</DrawerItem>
+        <DrawerItem>Notifications</DrawerItem>
+        <DrawerItem onClick={openPage("/dashboard/credits")}>Billing</DrawerItem>
+        <DrawerItem onClick={openPage("/dashboard/settings")}>Integrations</DrawerItem>
         
         <DrawerSeparator />
         
-        <div className="space-y-1">
-          <DrawerItem
-            className="text-red-400 hover:text-red-300"
-            onClick={() => {
-              setSettingsOpen(false);
-              setConfirmReset(true);
-            }}
-          >
-            Reset Data
-          </DrawerItem>
-        </div>
+        <DrawerItem
+          tone="danger"
+          onClick={() => {
+            setSettingsOpen(false);
+            setConfirmReset(true);
+          }}
+        >
+          Reset Data
+        </DrawerItem>
         
         <DrawerSeparator />
         
-        <div className="space-y-1">
-          <DrawerItem className="text-white/40 text-sm">Privacy Policy</DrawerItem>
-          <DrawerItem className="text-white/40 text-sm">Terms of Service</DrawerItem>
-          <DrawerItem className="text-white/40 text-sm">Help & Support</DrawerItem>
-        </div>
-
-        <div className="absolute bottom-6 left-6 right-6">
-          <p className="text-xs text-white/30 text-center">AdOpt v1.0.0</p>
-        </div>
+        <DrawerItem tone="quiet">Privacy Policy</DrawerItem>
+        <DrawerItem tone="quiet">Terms of Service</DrawerItem>
+        <DrawerItem tone="quiet">Help & Support</DrawerItem>
       </Drawer>
 
       <Modal isOpen={confirmReset} onClose={() => setConfirmReset(false)} title="Reset all data?">
-        <p className="text-sm text-white/60 mb-6">
+        <p className="text-ink-soft mb-6">
           Your brand DNA, campaigns and creatives will be deleted. Your account and credits stay. This cannot be undone.
         </p>
         {resetError && <Notice className="mb-4">{resetError}</Notice>}
