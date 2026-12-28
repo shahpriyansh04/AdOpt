@@ -5,6 +5,7 @@ import { runInstagramScrape, getExistingWebsiteDna } from "../services/scraper/i
 import { requireAuth } from "../middleware/auth.js";
 import { resolveGeminiKey } from "../lib/gemini.js";
 import { assertPublicUrl } from "../lib/net.js";
+import { brandNameFrom } from "../services/brand.js";
 
 const router = Router();
 
@@ -244,13 +245,16 @@ router.get("/brand-dna/:job_id", requireAuth, async (req, res) => {
       return res.status(404).json({ error: "Brand DNA not found" });
     }
     
+    const meta = brandDna.meta_json ? JSON.parse(brandDna.meta_json) : null;
+
     return res.json({
       ai_mode: brandDna.ai_mode || "gemini",
       job_id: brandDna.job_id,
+      brand_name: brandNameFrom(meta, brandDna.normalized_url),
       url: brandDna.url,
       normalized_url: brandDna.normalized_url,
       status: brandDna.status,
-      meta: brandDna.meta_json ? JSON.parse(brandDna.meta_json) : null,
+      meta,
       visual_candidates: brandDna.visual_candidates_json ? JSON.parse(brandDna.visual_candidates_json) : null,
       computed_styles: brandDna.computed_styles_json ? JSON.parse(brandDna.computed_styles_json) : null,
       palette: brandDna.palette_json ? JSON.parse(brandDna.palette_json) : null,
