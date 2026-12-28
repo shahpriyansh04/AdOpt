@@ -1,58 +1,30 @@
 import { Router } from "express";
-import fetch from "node-fetch";
+import { safeFetch } from "../lib/net.js";
 
 const router = Router();
 
+const MAX_BYTES = 15 * 1024 * 1024;
+
+// Crawled images are shown through here: many sites block hotlinking.
 router.get("/proxy-image", async (req, res) => {
     const url = req.query.url;
-    if (!url) return res.status(400).json({ error: "Missing url" });
+    if (typeof url !== "string" || !/^https?:\/\//i.test(url)) return res.status(400).json({ error: "Missing url" });
     try {
-        const headers = {};
-        if (process.env.N8N_API_KEY) headers["X-N8N-API-KEY"] = process.env.N8N_API_KEY;
-        let resp = await fetch(url, { headers });
-        if (!resp.ok) {
-            // Fallback: if URL is a non-public filesystem reference, try fetching by execution id
-            const execMatch = url.match(/executions\/(\d+)/);
-            if (execMatch && process.env.N8N_API_KEY) {
-                const execId = execMatch[1];
-                const execUrl = `${new URL(url).origin}/rest/executions/${execId}?includeData=true`;
-                const execResp = await fetch(execUrl, { headers: { "X-N8N-API-KEY": process.env.N8N_API_KEY } });
-                if (!execResp.ok) return res.status(execResp.status).json({ error: `Upstream exec fetch ${execResp.status}` });
-                const execJson = await execResp.json();
-                const runData = execJson?.data?.resultData?.runData || {};
-                let binaryEntry = null;
-                for (const nodeName of Object.keys(runData)) {
-                    const items = runData[nodeName];
-                    if (Array.isArray(items)) {
-                        for (const item of items) {
-                            const bin = item?.data?.binary;
-                            if (bin) {
-                                const firstKey = Object.keys(bin)[0];
-                                if (firstKey && bin[firstKey]?.data) {
-                                    binaryEntry = bin[firstKey];
-                                    break;
-                                }
-                            }
-                        }
-                    }
-                    if (binaryEntry) break;
-                }
-                if (!binaryEntry) return res.status(404).json({ error: "No binary found in execution" });
-                const buf = Buffer.from(binaryEntry.data, "base64");
-                res.setHeader("Content-Type", binaryEntry.mimeType || "application/octet-stream");
-                res.status(200).end(buf);
-                return;
-            }
-        }
-        const ct = resp.headers.get("content-type") || "application/octet-stream";
-        res.status(resp.status);
-        res.setHeader("Content-Type", ct);
-        resp.body.pipe(res);
+        const upstream = await safeFetch(url, { size: MAX_BYTES });
+        const type = upstream.headers.get("content-type") || "";
+        if (!upstream.ok || !type.startsWith("image/")) return res.status(502).json({ error: "Not an image" });
+        const body = Buffer.from(await upstream.arrayBuffer());
+        res.set({
+            "Content-Type": type,
+            "Cache-Control": "public, max-age=3600",
+            "Cross-Origin-Resource-Policy": "cross-origin",
+            // An SVG opened directly must not run scripts on this origin.
+            "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; sandbox",
+        });
+        return res.end(body);
     } catch (e) {
-        res.status(500).json({ error: e?.message || "Proxy failed" });
+        return res.status(502).json({ error: "Could not load the image" });
     }
 });
 
 export default router;
-
-

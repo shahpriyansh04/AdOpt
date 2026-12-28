@@ -1,6 +1,9 @@
 import { chromium } from "playwright";
-import { GoogleGenerativeAI } from "@google/generative-ai";
 import { getDb } from "../../lib/db.js";
+import { generateJson } from "../../lib/gemini.js";
+import { brandNameFrom } from "../brand.js";
+import { demoInstagramDna, demoInstagramPosts, demoOverallDna } from "../demo.js";
+import { withCrawlSlot } from "./playwrightScrape.js";
 import fs from "fs";
 import path from "path";
 import { fileURLToPath } from "url";
@@ -9,7 +12,7 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 // Path to Instagram cookies file (place in backend folder)
-const COOKIES_FILE_PATH = path.resolve(__dirname, "../../../instagram-cookies.json");
+const COOKIES_FILE_PATH = process.env.INSTAGRAM_COOKIES_FILE || path.resolve(__dirname, "../../../instagram-cookies.json");
 
 // Configuration
 const MAX_POSTS_TO_FETCH = 25;
@@ -282,18 +285,7 @@ function updateInstagramData(jobId, data) {
 /**
  * Generate Instagram-specific brand insights using LLM
  */
-async function generateInstagramInsights(username, posts, profileBio) {
-  const apiKey = process.env.GEMINI_API_KEY;
-
-  if (!apiKey) {
-    console.warn("GEMINI_API_KEY not set, skipping Instagram LLM insights");
-    return null;
-  }
-
-  try {
-    const genAI = new GoogleGenerativeAI(apiKey);
-    const model = genAI.getGenerativeModel({ model: "gemini-flash-latest" });
-
+async function generateInstagramInsights(username, posts, profileBio, apiKey) {
     // Build corpus from posts
     const captions = posts
       .filter(p => p.caption)
@@ -331,41 +323,13 @@ Based on this Instagram content, provide:
 Respond ONLY in this exact JSON format, no markdown, no explanation:
 {"summary": "...", "tagline": "...", "tone": ["adj1", "adj2"], "values": ["value1", "value2", "value3"], "aesthetic": ["adj1", "adj2"], "topics": ["topic1", "topic2", "topic3", "topic4", "topic5"]}`;
 
-    const result = await model.generateContent(prompt);
-    const response = await result.response;
-    const text = response.text().trim();
-
-    // Parse JSON response
-    const jsonMatch = text.match(/\{[\s\S]*\}/);
-    if (jsonMatch) {
-      const insights = JSON.parse(jsonMatch[0]);
-      console.log("Instagram LLM Insights generated:", insights);
-      return insights;
-    }
-
-    console.warn("Could not parse Instagram LLM response:", text);
-    return null;
-  } catch (err) {
-    console.error("Instagram LLM insights generation error:", err);
-    return null;
-  }
+  return generateJson(apiKey, prompt);
 }
 
 /**
  * Generate Overall DNA by combining Website and Instagram insights via LLM
  */
-async function generateOverallDna(websiteDna, instagramDna, websiteText, instagramCaptions) {
-  const apiKey = process.env.GEMINI_API_KEY;
-
-  if (!apiKey) {
-    console.warn("GEMINI_API_KEY not set, skipping Overall DNA generation");
-    return null;
-  }
-
-  try {
-    const genAI = new GoogleGenerativeAI(apiKey);
-    const model = genAI.getGenerativeModel({ model: "gemini-flash-latest" });
-
+async function generateOverallDna(websiteDna, instagramDna, websiteText, instagramCaptions, apiKey) {
     const prompt = `You are combining brand insights from two sources: a Website and an Instagram account for the SAME brand.
 Create a unified, consolidated brand DNA that represents the complete brand identity.
 
@@ -403,24 +367,7 @@ Provide:
 Respond ONLY in this exact JSON format, no markdown, no explanation:
 {"summary": "...", "tagline": "...", "tone": ["adj1", "adj2"], "values": ["value1", "value2", "value3"], "aesthetic": ["adj1", "adj2"], "sources": {"website": true, "instagram": true}}`;
 
-    const result = await model.generateContent(prompt);
-    const response = await result.response;
-    const text = response.text().trim();
-
-    // Parse JSON response
-    const jsonMatch = text.match(/\{[\s\S]*\}/);
-    if (jsonMatch) {
-      const insights = JSON.parse(jsonMatch[0]);
-      console.log("Overall DNA generated:", insights);
-      return insights;
-    }
-
-    console.warn("Could not parse Overall DNA LLM response:", text);
-    return null;
-  } catch (err) {
-    console.error("Overall DNA generation error:", err);
-    return null;
-  }
+  return generateJson(apiKey, prompt);
 }
 
 /**
@@ -614,9 +561,36 @@ async function extractPostCaption(page) {
 }
 
 /**
+ * Demo version for when there is no AI key: "posts" are the brand's own crawled
+ * images and sentences. Marked demo so the UI can say so.
+ */
+async function runInstagramDemo(jobId, username, websiteDna) {
+  updateInstagramData(jobId, { username, status: 'running' });
+  await new Promise((resolve) => setTimeout(resolve, 4000));
+
+  const meta = websiteDna?.meta || {};
+  const name = brandNameFrom(meta, websiteDna?.url);
+  const posts = demoInstagramPosts(meta, websiteDna?.images || [], name);
+  const instagramDna = { ...demoInstagramDna(meta, posts, name), demo: true };
+  updateInstagramData(jobId, {
+    username,
+    posts,
+    instagramDna,
+    overallDna: { ...demoOverallDna(websiteDna, instagramDna), demo: true },
+    status: 'success',
+  });
+}
+
+export function runInstagramScrape(jobId, username, websiteDna, apiKey) {
+  if (!apiKey) return runInstagramDemo(jobId, username, websiteDna);
+  updateInstagramData(jobId, { username, status: 'running' });
+  return withCrawlSlot(() => scrapeInstagram(jobId, username, websiteDna, apiKey));
+}
+
+/**
  * Main Instagram scrape function
  */
-export async function runInstagramScrape(jobId, username, existingWebsiteDna = null) {
+async function scrapeInstagram(jobId, username, existingWebsiteDna, apiKey) {
   let browser = null;
 
   // Clean username
@@ -630,12 +604,11 @@ export async function runInstagramScrape(jobId, username, existingWebsiteDna = n
   try {
     // Launch browser with mobile viewport
     browser = await chromium.launch({
-      headless: false,
+      headless: true,
       args: [
         "--no-sandbox",
         "--disable-setuid-sandbox",
         "--disable-blink-features=AutomationControlled",
-        "--disable-web-security",
         "--disable-dev-shm-usage",
       ]
     });
@@ -830,13 +803,17 @@ export async function runInstagramScrape(jobId, username, existingWebsiteDna = n
       }
     }
 
+    if (allPosts.length === 0) {
+      throw new Error("Instagram did not show any posts for this account. It may need a login.");
+    }
+
     // Close browser before LLM calls
     await browser.close();
     browser = null;
 
     // Generate Instagram DNA via LLM
     console.log(`[${jobId}] Generating Instagram DNA via LLM...`);
-    const instagramDna = await generateInstagramInsights(username, allPosts, profileInfo.bio);
+    const instagramDna = await generateInstagramInsights(username, allPosts, profileInfo.bio, apiKey);
 
     // Generate Overall DNA if we have website DNA
     let overallDna = null;
@@ -863,7 +840,8 @@ export async function runInstagramScrape(jobId, username, existingWebsiteDna = n
         },
         instagramDna,
         websiteText,
-        instagramCaptions
+        instagramCaptions,
+        apiKey
       );
     }
 
@@ -908,7 +886,7 @@ export async function runInstagramScrape(jobId, username, existingWebsiteDna = n
 export function getExistingWebsiteDna(jobId) {
   const db = getDb();
   const row = db.prepare(`
-    SELECT meta_json, summary, tagline, tone_json, values_json, aesthetic_json
+    SELECT normalized_url, meta_json, all_images_json, summary, tagline, tone_json, values_json, aesthetic_json
     FROM brand_dna 
     WHERE job_id = ?
   `).get(jobId);
@@ -916,6 +894,8 @@ export function getExistingWebsiteDna(jobId) {
   if (!row) return null;
 
   return {
+    url: row.normalized_url,
+    images: row.all_images_json ? JSON.parse(row.all_images_json) : [],
     meta: row.meta_json ? JSON.parse(row.meta_json) : null,
     summary: row.summary,
     tagline: row.tagline,

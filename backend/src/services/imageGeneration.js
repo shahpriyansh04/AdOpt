@@ -1,6 +1,7 @@
-import { GoogleGenAI } from "@google/genai";
-import { v2 as cloudinary } from "cloudinary";
-import fetch from "node-fetch";
+import sharp from "sharp";
+import { generateImage } from "../lib/gemini.js";
+import { demoCreativeImage } from "./demoImage.js";
+import { saveImage } from "./storage.js";
 
 // Ad type dimensions (real-world specifications)
 const AD_DIMENSIONS = {
@@ -37,99 +38,15 @@ const AD_DIMENSIONS = {
   },
 };
 
-// Initialize Cloudinary
-function initCloudinary() {
-  if (!process.env.CLOUDINARY_CLOUD_NAME || !process.env.CLOUDINARY_API_KEY || !process.env.CLOUDINARY_API_SECRET) {
-    console.warn("Cloudinary credentials not configured");
-    return false;
-  }
-
-  cloudinary.config({
-    cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
-    api_key: process.env.CLOUDINARY_API_KEY,
-    api_secret: process.env.CLOUDINARY_API_SECRET,
-  });
-
-  return true;
-}
-
 /**
- * Generate image using Gemini's native image generation (Nano Banana)
- * Uses the same GEMINI_API_KEY as text generation
- */
-async function generateWithGemini(prompt, aspectRatio) {
-  const apiKey = process.env.GEMINI_API_KEY;
-
-  if (!apiKey) {
-    throw new Error("GEMINI_API_KEY not configured");
-  }
-
-  // Use the new @google/genai SDK
-  // The SDK reads GEMINI_API_KEY from environment automatically, or we can pass it
-  const ai = new GoogleGenAI({ apiKey });
-
-  console.log(`Generating image with Gemini Nano Banana (aspect ratio: ${aspectRatio})...`);
-
-  // Use gemini-2.5-flash-image for image generation (Nano Banana)
-  // Include aspect ratio in the prompt since config might not be supported yet
-  const enhancedPrompt = `${prompt}\n\nAspect ratio: ${aspectRatio}`;
-
-  const response = await ai.models.generateContent({
-    model: "gemini-2.5-flash-image",
-    contents: enhancedPrompt,
-  });
-
-  // Extract image from response parts
-  for (const part of response.candidates[0].content.parts) {
-    if (part.inlineData) {
-      const imageData = part.inlineData.data;
-      const mimeType = part.inlineData.mimeType || "image/png";
-
-      console.log(`Image generated successfully (${mimeType})`);
-
-      return {
-        base64: imageData,
-        mimeType,
-      };
-    }
-  }
-
-  throw new Error("No image was generated in the response");
-}
-
-/**
- * Upload base64 image to Cloudinary
- */
-async function uploadToCloudinary(base64Data, mimeType, folder = "creatives") {
-  if (!initCloudinary()) {
-    console.warn("Cloudinary not configured, cannot upload image");
-    return null;
-  }
-
-  try {
-    // Create data URI from base64
-    const dataUri = `data:${mimeType};base64,${base64Data}`;
-
-    const result = await cloudinary.uploader.upload(dataUri, {
-      folder,
-      resource_type: "image",
-      format: "jpg",
-      quality: "auto:best",
-    });
-
-    console.log(`Uploaded to Cloudinary: ${result.secure_url}`);
-    return result.secure_url;
-  } catch (error) {
-    console.error("Cloudinary upload failed:", error);
-    return null;
-  }
-}
-
-/**
- * Generate creative image based on campaign and ad type
+ * Generate creative image based on campaign and ad type.
+ * Without an API key this makes a demo image from the brand's own photos.
  */
 export async function generateCreativeImage(options) {
   const {
+    apiKey,
+    brand,
+    demoOffset,
     adType,
     campaignName,
     campaignDescription,
@@ -149,6 +66,20 @@ export async function generateCreativeImage(options) {
   // No image for Google Search ads
   if (!dimensions) {
     return null;
+  }
+
+  if (!apiKey) {
+    const image = await demoCreativeImage({
+      width: dimensions.width,
+      height: dimensions.height,
+      brand,
+      campaignName,
+      headline,
+      imagePrompt,
+      imageVibe,
+      offset: demoOffset,
+    });
+    return saveImage(image, "image/jpeg", `creatives/demo/${adType}`);
   }
 
   // Build a detailed prompt incorporating campaign context
@@ -199,26 +130,13 @@ Render it as a real-world advertisement suitable for ${adType.startsWith("instag
 
 Do NOT include any text, typography, or written words in the image - all text will be overlaid separately. Focus purely on compelling visuals, product imagery, lifestyle scenes, and cinematic composition.`;
 
-  try {
-    // Generate image with Gemini (Nano Banana)
-    console.log("Prompt:", prompt);
-    const { base64, mimeType } = await generateWithGemini(prompt, dimensions.aspectRatio);
-
-    // Upload to Cloudinary for permanent storage
-    const cloudinaryUrl = await uploadToCloudinary(base64, mimeType, `creatives/${adType}`);
-
-    if (cloudinaryUrl) {
-      return cloudinaryUrl;
-    }
-
-    // If Cloudinary upload fails, return a data URI as fallback
-    console.warn("Returning base64 data URI as fallback (Cloudinary not configured or upload failed)");
-    return `data:${mimeType};base64,${base64}`;
-
-  } catch (error) {
-    console.error("Image generation error:", error);
-    throw error;
-  }
+  const { base64 } = await generateImage(apiKey, prompt, dimensions.aspectRatio);
+  // Gemini only offers fixed ratios (16:9, not 1.91:1), so crop to the exact ad size.
+  const image = await sharp(Buffer.from(base64, "base64"))
+    .resize(dimensions.width, dimensions.height, { fit: "cover" })
+    .jpeg({ quality: 90 })
+    .toBuffer();
+  return saveImage(image, "image/jpeg", `creatives/${adType}`);
 }
 
 export { AD_DIMENSIONS };

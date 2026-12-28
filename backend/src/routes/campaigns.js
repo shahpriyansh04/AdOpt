@@ -1,10 +1,12 @@
 import { Router } from "express";
-import { GoogleGenerativeAI } from "@google/generative-ai";
-import fetch from "node-fetch";
 import { getDb } from "../lib/db.js";
+import { AiError, generateJson, resolveGeminiKey, sendError } from "../lib/gemini.js";
 import { requireAuth } from "../middleware/auth.js";
 import { hasCredits, deductCredits, getUserCredits } from "../services/credits.js";
 import { generateCreativeImage } from "../services/imageGeneration.js";
+import { getBrand } from "../services/brand.js";
+import { demoCampaign, demoCreative, demoSuggestions, domainOf } from "../services/demo.js";
+import { deleteLocalImage } from "../services/storage.js";
 
 const router = Router();
 
@@ -45,39 +47,83 @@ const AD_TYPE_SPECS = {
   },
 };
 
+/** Used when there is no brand DNA yet: creatives can still be made from the campaign itself. */
+function brandFor(userId, campaign) {
+  return getBrand(userId) || {
+    name: "Your Brand",
+    tone: "professional",
+    values: "quality, trust",
+    summary: campaign.description || campaign.name,
+    url: "",
+    meta: {},
+    colors: [],
+    images: [],
+  };
+}
+
+/** Lines for the copy prompt from a brief written on the "Create New Ad" page. */
+function briefPrompt(brief) {
+  if (!brief) return "";
+  const lines = [
+    ["Product", brief.productName],
+    ["About the product", brief.aboutProduct],
+    ["Main message", brief.mainMessage],
+    ["Target audience", brief.targetAudience],
+    ["Tone for this ad", brief.tone],
+    ["Optimize for", brief.optimizeFor],
+    ["Button text to use", brief.includeCta === false ? null : brief.ctaText],
+  ];
+  return lines.filter(([, value]) => value).map(([label, value]) => `${label}: ${value}\n`).join("");
+}
+
+const BRIEF_FIELDS = ["productName", "aboutProduct", "mainMessage", "targetAudience", "tone", "ctaText", "optimizeFor"];
+
+function cleanBrief(brief) {
+  if (!brief || typeof brief !== "object") return null;
+  const cleaned = Object.fromEntries(
+    BRIEF_FIELDS.filter((f) => typeof brief[f] === "string" && brief[f].trim()).map((f) => [f, brief[f].trim().slice(0, 1000)])
+  );
+  cleaned.includeCta = brief.includeCta !== false;
+  return cleaned;
+}
+
+/** Creative row -> API shape */
+function toCreative(c, siteUrl) {
+  return {
+    id: c.id,
+    campaignId: c.campaign_id,
+    adType: c.ad_type,
+    platform: c.platform,
+    aspectRatio: c.aspect_ratio,
+    headline: c.headline,
+    description: c.description,
+    ctaText: c.cta_text,
+    imageUrl: c.image_url,
+    extraHeadlines: c.extra_headlines_json ? JSON.parse(c.extra_headlines_json) : null,
+    extraDescriptions: c.extra_descriptions_json ? JSON.parse(c.extra_descriptions_json) : null,
+    imageVisible: c.show_image !== 0,
+    headerVisible: c.show_headline !== 0,
+    descriptionVisible: c.show_description !== 0,
+    ctaVisible: c.show_cta !== 0,
+    brightness: c.brightness ?? 50,
+    fontSize: c.font_size,
+    displayUrl: domainOf(siteUrl) || null,
+    isDemo: c.ai_mode === "demo",
+    createdAt: c.created_at,
+  };
+}
+
 /**
  * Generate campaign suggestions using Gemini LLM
  */
-async function generateCampaignSuggestions(brandDna) {
-  const apiKey = process.env.GEMINI_API_KEY;
+async function generateCampaignSuggestions(brand, apiKey) {
+  if (!apiKey) return demoSuggestions(brand);
 
-  if (!apiKey) {
-    console.warn("GEMINI_API_KEY not set, cannot generate campaign suggestions");
-    return null;
-  }
-
-  try {
-    const genAI = new GoogleGenerativeAI(apiKey);
-    const model = genAI.getGenerativeModel({ model: "gemini-flash-latest" });
-
-    // Extract brand info from overall_dna or fallback to website DNA
-    const dna = brandDna.overall_dna || {
-      summary: brandDna.summary,
-      tagline: brandDna.tagline,
-      tone: brandDna.tone,
-      values: brandDna.values,
-    };
-
-    const brandName = brandDna.meta?.title || brandDna.url || "the brand";
-    const tone = Array.isArray(dna.tone) ? dna.tone.join(", ") : dna.tone || "professional";
-    const values = Array.isArray(dna.values) ? dna.values.join(", ") : dna.values || "quality, trust";
-    const summary = dna.summary || "A business focused on delivering value to customers";
-
-    const prompt = `You are a Senior Marketing Director for a brand with the following DNA:
-Name: ${brandName}
-Tone: ${tone}
-Key Values: ${values}
-Summary: ${summary}
+  const prompt = `You are a Senior Marketing Director for a brand with the following DNA:
+Name: ${brand.name}
+Tone: ${brand.tone}
+Key Values: ${brand.values}
+Summary: ${brand.summary}
 
 Task: Generate 3 distinct social media campaign concepts.
 
@@ -90,24 +136,11 @@ For each campaign, provide a compelling title (5-7 words) and a brief subtitle (
 Respond ONLY in this exact JSON format, no markdown, no explanation:
 {"campaigns":[{"id":1,"angle":"educate","title":"...","subtitle":"..."},{"id":2,"angle":"inspire","title":"...","subtitle":"..."},{"id":3,"angle":"promote","title":"...","subtitle":"..."}]}`;
 
-    const result = await model.generateContent(prompt);
-    const response = await result.response;
-    const text = response.text().trim();
-
-    // Parse JSON response
-    const jsonMatch = text.match(/\{[\s\S]*\}/);
-    if (jsonMatch) {
-      const parsed = JSON.parse(jsonMatch[0]);
-      console.log("Campaign suggestions generated:", parsed);
-      return parsed.campaigns;
-    }
-
-    console.warn("Could not parse campaign suggestions response:", text);
-    return null;
-  } catch (err) {
-    console.error("Campaign suggestions generation error:", err);
-    return null;
+  const parsed = await generateJson(apiKey, prompt);
+  if (!parsed.campaigns?.length) {
+    throw new AiError("Gemini did not return any campaign ideas. Please try again.");
   }
+  return parsed.campaigns;
 }
 
 /**
@@ -130,34 +163,26 @@ router.get("/suggestions", requireAuth, async (req, res) => {
   try {
     const userId = req.user.id;
     const db = getDb();
+    const apiKey = resolveGeminiKey(req);
 
-    // Check if suggestions already exist for this user
     const existing = db.prepare(`
-      SELECT suggestions_json, generated_at
+      SELECT suggestions_json, generated_at, ai_mode
       FROM campaign_suggestions
       WHERE user_id = ?
     `).get(userId);
 
-    if (existing) {
+    // Demo ideas are replaced as soon as there is a key for real ones
+    if (existing && !(existing.ai_mode === "demo" && apiKey)) {
       return res.json({
         suggestions: JSON.parse(existing.suggestions_json),
+        isDemo: existing.ai_mode === "demo",
         generated: false,
         generated_at: existing.generated_at
       });
     }
 
-    // No suggestions exist - need to generate them
-    // First, get the user's brand DNA
-    const brandDna = db.prepare(`
-      SELECT job_id, url, meta_json, summary, tagline, tone_json, values_json, 
-             aesthetic_json, overall_dna
-      FROM brand_dna
-      WHERE user_id = ? AND status = 'success'
-      ORDER BY updated_at DESC
-      LIMIT 1
-    `).get(userId);
-
-    if (!brandDna) {
+    const brand = getBrand(userId);
+    if (!brand) {
       // User hasn't completed onboarding
       return res.json({
         suggestions: [],
@@ -167,44 +192,18 @@ router.get("/suggestions", requireAuth, async (req, res) => {
       });
     }
 
-    // Parse JSON fields
-    const parsedBrandDna = {
-      ...brandDna,
-      meta: brandDna.meta_json ? JSON.parse(brandDna.meta_json) : null,
-      tone: brandDna.tone_json ? JSON.parse(brandDna.tone_json) : null,
-      values: brandDna.values_json ? JSON.parse(brandDna.values_json) : null,
-      aesthetic: brandDna.aesthetic_json ? JSON.parse(brandDna.aesthetic_json) : null,
-      overall_dna: brandDna.overall_dna ? JSON.parse(brandDna.overall_dna) : null,
-    };
+    const suggestions = await generateCampaignSuggestions(brand, apiKey);
 
-    // Generate suggestions using Gemini
-    const suggestions = await generateCampaignSuggestions(parsedBrandDna);
-
-    if (!suggestions || suggestions.length === 0) {
-      return res.status(500).json({
-        suggestions: [],
-        generated: false,
-        error: "generation_failed",
-        message: "Failed to generate campaign suggestions. Please try again."
-      });
-    }
-
-    // Store in database
+    // REPLACE: two tabs can ask for the first suggestions at the same time
     const now = new Date().toISOString();
     db.prepare(`
-      INSERT INTO campaign_suggestions (user_id, suggestions_json, generated_at)
-      VALUES (?, ?, ?)
-    `).run(userId, JSON.stringify(suggestions), now);
+      INSERT OR REPLACE INTO campaign_suggestions (user_id, suggestions_json, generated_at, ai_mode)
+      VALUES (?, ?, ?, ?)
+    `).run(userId, JSON.stringify(suggestions), now, apiKey ? "gemini" : "demo");
 
-    return res.json({
-      suggestions,
-      generated: true,
-      generated_at: now
-    });
-
+    return res.json({ suggestions, isDemo: !apiKey, generated: true, generated_at: now });
   } catch (err) {
-    console.error("GET /suggestions error:", err);
-    return res.status(500).json({ error: err.message || "Internal server error" });
+    return sendError(res, err, "GET /suggestions");
   }
 });
 
@@ -223,8 +222,7 @@ router.delete("/suggestions", requireAuth, async (req, res) => {
 
     return res.json({ success: true, message: "Suggestions cleared. Fetch /suggestions to regenerate." });
   } catch (err) {
-    console.error("DELETE /suggestions error:", err);
-    return res.status(500).json({ error: err.message || "Internal server error" });
+    return sendError(res, err, "DELETE /suggestions");
   }
 });
 
@@ -242,69 +240,30 @@ router.delete("/suggestions", requireAuth, async (req, res) => {
 router.post("/generate", requireAuth, async (req, res) => {
   try {
     const userId = req.user.id;
-    const db = getDb();
-    const { input } = req.body;
+    const { input, brief } = req.body;
 
-    if (!input || !input.trim()) {
+    if (typeof input !== "string" || !input.trim()) {
       return res.status(400).json({ error: "Campaign input is required" });
     }
 
-    // Get the user's brand DNA
-    const brandDna = db.prepare(`
-      SELECT job_id, url, meta_json, summary, tagline, tone_json, values_json, 
-             aesthetic_json, overall_dna
-      FROM brand_dna
-      WHERE user_id = ? AND status = 'success'
-      ORDER BY updated_at DESC
-      LIMIT 1
-    `).get(userId);
-
-    if (!brandDna) {
+    const brand = getBrand(userId);
+    if (!brand) {
       return res.status(400).json({
         error: "no_brand_dna",
         message: "Please complete onboarding to generate campaigns"
       });
     }
 
-    // Parse brand DNA
-    const parsedBrandDna = {
-      ...brandDna,
-      meta: brandDna.meta_json ? JSON.parse(brandDna.meta_json) : null,
-      tone: brandDna.tone_json ? JSON.parse(brandDna.tone_json) : null,
-      values: brandDna.values_json ? JSON.parse(brandDna.values_json) : null,
-      aesthetic: brandDna.aesthetic_json ? JSON.parse(brandDna.aesthetic_json) : null,
-      overall_dna: brandDna.overall_dna ? JSON.parse(brandDna.overall_dna) : null,
-    };
-
-    const dna = parsedBrandDna.overall_dna || {
-      summary: parsedBrandDna.summary,
-      tagline: parsedBrandDna.tagline,
-      tone: parsedBrandDna.tone,
-      values: parsedBrandDna.values,
-    };
-
-    const brandName = parsedBrandDna.meta?.title || parsedBrandDna.url || "the brand";
-    const tone = Array.isArray(dna.tone) ? dna.tone.join(", ") : dna.tone || "professional";
-    const values = Array.isArray(dna.values) ? dna.values.join(", ") : dna.values || "quality, trust";
-    const summary = dna.summary || "A business focused on delivering value to customers";
-
-    // Generate campaign using Gemini
-    const apiKey = process.env.GEMINI_API_KEY;
-    if (!apiKey) {
-      return res.status(500).json({ error: "GEMINI_API_KEY not configured" });
-    }
-
-    const genAI = new GoogleGenerativeAI(apiKey);
-    const model = genAI.getGenerativeModel({ model: "gemini-flash-latest" });
+    const apiKey = resolveGeminiKey(req);
 
     const prompt = `You are a Senior Marketing Director for a brand with the following DNA:
-Name: ${brandName}
-Tone: ${tone}
-Key Values: ${values}
-Summary: ${summary}
+Name: ${brand.name}
+Tone: ${brand.tone}
+Key Values: ${brand.values}
+Summary: ${brand.summary}
 
 Task: Create a social media campaign based on this user input: "${input.trim()}"
-
+${briefPrompt(cleanBrief(brief))}
 Determine the best campaign angle:
 - EDUCATE: Focus on tips, how-tos, industry insights. Goal: Establish authority and build trust.
 - INSPIRE: Focus on brand story, customer stories, behind-the-scenes, mission. Goal: Create emotional connection.
@@ -320,18 +279,7 @@ Generate:
 Respond ONLY in this exact JSON format, no markdown, no explanation:
 {"title":"...","subtitle":"...","angle":"educate|inspire|promote"}`;
 
-    const result = await model.generateContent(prompt);
-    const response = await result.response;
-    const text = response.text().trim();
-
-    // Parse JSON response
-    const jsonMatch = text.match(/\{[\s\S]*\}/);
-    if (!jsonMatch) {
-      console.error("Failed to parse campaign generation response:", text);
-      return res.status(500).json({ error: "Failed to generate campaign details" });
-    }
-
-    const generated = JSON.parse(jsonMatch[0]);
+    const generated = apiKey ? await generateJson(apiKey, prompt) : demoCampaign(input.trim(), brand);
 
     // Validate angle
     const validAngles = ["educate", "inspire", "promote"];
@@ -342,12 +290,12 @@ Respond ONLY in this exact JSON format, no markdown, no explanation:
         name: generated.title || input.trim(),
         description: generated.subtitle || null,
         angle: angle,
+        isDemo: !apiKey,
       }
     });
 
   } catch (err) {
-    console.error("POST /campaigns/generate error:", err);
-    return res.status(500).json({ error: err.message || "Internal server error" });
+    return sendError(res, err, "POST /campaigns/generate");
   }
 });
 
@@ -367,7 +315,7 @@ router.post("/", requireAuth, async (req, res) => {
   try {
     const userId = req.user.id;
     const db = getDb();
-    const { name, description, angle } = req.body;
+    const { name, description, angle, isDemo, brief } = req.body;
 
     if (!name) {
       return res.status(400).json({ error: "Campaign name is required" });
@@ -378,12 +326,12 @@ router.post("/", requireAuth, async (req, res) => {
 
     const now = new Date().toISOString();
     const result = db.prepare(`
-      INSERT INTO campaigns (user_id, name, description, angle, status, created_at, updated_at)
-      VALUES (?, ?, ?, ?, 'draft', ?, ?)
-    `).run(userId, name, description || null, campaignAngle, now, now);
+      INSERT INTO campaigns (user_id, name, description, angle, status, ai_mode, brief_json, created_at, updated_at)
+      VALUES (?, ?, ?, ?, 'draft', ?, ?, ?, ?)
+    `).run(userId, name, description || null, campaignAngle, isDemo ? "demo" : null, brief ? JSON.stringify(cleanBrief(brief)) : null, now, now);
 
     const campaign = db.prepare(`
-      SELECT c.id, c.name, c.description, c.angle, c.status, c.created_at, c.updated_at,
+      SELECT c.id, c.name, c.description, c.angle, c.status, c.ai_mode, c.created_at, c.updated_at,
              (SELECT COUNT(*) FROM creatives WHERE campaign_id = c.id) as creative_count
       FROM campaigns c
       WHERE c.id = ?
@@ -397,13 +345,13 @@ router.post("/", requireAuth, async (req, res) => {
         angle: campaign.angle,
         status: campaign.status,
         creativeCount: campaign.creative_count || 0,
+        isDemo: campaign.ai_mode === "demo",
         createdAt: campaign.created_at,
         updatedAt: campaign.updated_at,
       }
     });
   } catch (err) {
-    console.error("POST /campaigns error:", err);
-    return res.status(500).json({ error: err.message || "Internal server error" });
+    return sendError(res, err, "POST /campaigns");
   }
 });
 
@@ -418,7 +366,7 @@ router.get("/", requireAuth, async (req, res) => {
     const db = getDb();
 
     const campaigns = db.prepare(`
-      SELECT c.id, c.name, c.description, c.angle, c.status, c.created_at, c.updated_at,
+      SELECT c.id, c.name, c.description, c.angle, c.status, c.ai_mode, c.created_at, c.updated_at,
              (SELECT COUNT(*) FROM creatives WHERE campaign_id = c.id) as creative_count
       FROM campaigns c
       WHERE c.user_id = ?
@@ -433,13 +381,13 @@ router.get("/", requireAuth, async (req, res) => {
         angle: c.angle,
         status: c.status,
         creativeCount: c.creative_count,
+        isDemo: c.ai_mode === "demo",
         createdAt: c.created_at,
         updatedAt: c.updated_at,
       }))
     });
   } catch (err) {
-    console.error("GET /campaigns error:", err);
-    return res.status(500).json({ error: err.message || "Internal server error" });
+    return sendError(res, err, "GET /campaigns");
   }
 });
 
@@ -467,11 +415,7 @@ router.get("/:campaignId/creatives/:creativeId", requireAuth, async (req, res) =
 
     // Get creative
     const creative = db.prepare(`
-      SELECT id, campaign_id, ad_type, platform, aspect_ratio, headline, description, cta_text, 
-             image_url, extra_headlines_json, extra_descriptions_json,
-             show_image, show_headline, show_description, show_cta,
-             created_at
-      FROM creatives
+      SELECT * FROM creatives
       WHERE id = ? AND campaign_id = ? AND user_id = ?
     `).get(creativeId, campaignId, userId);
 
@@ -480,28 +424,10 @@ router.get("/:campaignId/creatives/:creativeId", requireAuth, async (req, res) =
     }
 
     return res.json({
-      creative: {
-        id: creative.id,
-        campaignId: creative.campaign_id,
-        adType: creative.ad_type,
-        platform: creative.platform,
-        aspectRatio: creative.aspect_ratio,
-        headline: creative.headline,
-        description: creative.description,
-        ctaText: creative.cta_text,
-        imageUrl: creative.image_url,
-        extraHeadlines: creative.extra_headlines_json ? JSON.parse(creative.extra_headlines_json) : null,
-        extraDescriptions: creative.extra_descriptions_json ? JSON.parse(creative.extra_descriptions_json) : null,
-        imageVisible: creative.show_image !== 0,
-        headerVisible: creative.show_headline !== 0,
-        descriptionVisible: creative.show_description !== 0,
-        ctaVisible: creative.show_cta !== 0,
-        createdAt: creative.created_at,
-      }
+      creative: toCreative(creative, getBrand(userId)?.url),
     });
   } catch (err) {
-    console.error("GET /campaigns/:campaignId/creatives/:creativeId error:", err);
-    return res.status(500).json({ error: err.message || "Internal server error" });
+    return sendError(res, err, "GET /campaigns/:campaignId/creatives/:creativeId");
   }
 });
 
@@ -518,7 +444,9 @@ router.get("/:campaignId/creatives/:creativeId", requireAuth, async (req, res) =
  *   "imageVisible": true,
  *   "headerVisible": true,
  *   "descriptionVisible": true,
- *   "ctaVisible": true
+ *   "ctaVisible": true,
+ *   "brightness": 50,
+ *   "fontSize": 32
  * }
  */
 router.patch("/:campaignId/creatives/:creativeId", requireAuth, async (req, res) => {
@@ -534,6 +462,8 @@ router.patch("/:campaignId/creatives/:creativeId", requireAuth, async (req, res)
       headerVisible,
       descriptionVisible,
       ctaVisible,
+      brightness,
+      fontSize,
     } = req.body;
     const db = getDb();
 
@@ -585,6 +515,16 @@ router.patch("/:campaignId/creatives/:creativeId", requireAuth, async (req, res)
       values.push(ctaVisible ? 1 : 0);
     }
 
+    if (Number.isFinite(brightness)) {
+      fields.push("brightness = ?");
+      values.push(Math.min(100, Math.max(0, Math.round(brightness))));
+    }
+
+    if (Number.isFinite(fontSize)) {
+      fields.push("font_size = ?");
+      values.push(Math.min(48, Math.max(16, Math.round(fontSize))));
+    }
+
     if (fields.length === 0) {
       return res.status(400).json({ error: "No updatable fields provided" });
     }
@@ -604,37 +544,15 @@ router.patch("/:campaignId/creatives/:creativeId", requireAuth, async (req, res)
 
     // Return the updated creative
     const updatedCreative = db.prepare(`
-      SELECT id, campaign_id, ad_type, platform, aspect_ratio, headline, description, cta_text, 
-             image_url, extra_headlines_json, extra_descriptions_json,
-             show_image, show_headline, show_description, show_cta,
-             created_at
-      FROM creatives
+      SELECT * FROM creatives
       WHERE id = ? AND campaign_id = ? AND user_id = ?
     `).get(creativeId, campaignId, userId);
 
     return res.json({
-      creative: {
-        id: updatedCreative.id,
-        campaignId: updatedCreative.campaign_id,
-        adType: updatedCreative.ad_type,
-        platform: updatedCreative.platform,
-        aspectRatio: updatedCreative.aspect_ratio,
-        headline: updatedCreative.headline,
-        description: updatedCreative.description,
-        ctaText: updatedCreative.cta_text,
-        imageUrl: updatedCreative.image_url,
-        extraHeadlines: updatedCreative.extra_headlines_json ? JSON.parse(updatedCreative.extra_headlines_json) : null,
-        extraDescriptions: updatedCreative.extra_descriptions_json ? JSON.parse(updatedCreative.extra_descriptions_json) : null,
-        imageVisible: updatedCreative.show_image !== 0,
-        headerVisible: updatedCreative.show_headline !== 0,
-        descriptionVisible: updatedCreative.show_description !== 0,
-        ctaVisible: updatedCreative.show_cta !== 0,
-        createdAt: updatedCreative.created_at,
-      }
+      creative: toCreative(updatedCreative, getBrand(userId)?.url),
     });
   } catch (err) {
-    console.error("PATCH /campaigns/:campaignId/creatives/:creativeId error:", err);
-    return res.status(500).json({ error: err.message || "Internal server error" });
+    return sendError(res, err, "PATCH /campaigns/:campaignId/creatives/:creativeId");
   }
 });
 
@@ -694,82 +612,48 @@ router.post("/:campaignId/creatives/:creativeId/image", requireAuth, async (req,
       });
     }
 
-    // Get latest brand DNA
-    const brandDna = db.prepare(`
-      SELECT meta_json, summary, tagline, tone_json, values_json, overall_dna
-      FROM brand_dna
-      WHERE user_id = ? AND status = 'success'
-      ORDER BY updated_at DESC
-      LIMIT 1
-    `).get(userId);
-
-    let brandInfo = {
-      name: "Your Brand",
-      tone: "professional",
-      values: "quality, trust",
-      summary: campaign.description || campaign.name,
-    };
-
-    if (brandDna) {
-      const meta = brandDna.meta_json ? JSON.parse(brandDna.meta_json) : null;
-      const overall = brandDna.overall_dna ? JSON.parse(brandDna.overall_dna) : null;
-      const dna = overall || {
-        summary: brandDna.summary,
-        tagline: brandDna.tagline,
-        tone: brandDna.tone_json ? JSON.parse(brandDna.tone_json) : null,
-        values: brandDna.values_json ? JSON.parse(brandDna.values_json) : null,
-      };
-
-      brandInfo = {
-        name: meta?.title || "Your Brand",
-        tone: Array.isArray(dna.tone) ? dna.tone.join(", ") : dna.tone || "professional",
-        values: Array.isArray(dna.values) ? dna.values.join(", ") : dna.values || "quality, trust",
-        summary: dna.summary || campaign.description || campaign.name,
-      };
-    }
-
+    const brandInfo = brandFor(userId, campaign);
+    const apiKey = resolveGeminiKey(req);
     const adType = creative.ad_type;
 
     // Generate new image using custom prompt if provided
-    let newImageUrl = null;
-    try {
-      newImageUrl = await generateCreativeImage({
-        adType,
-        campaignName: campaign.name,
-        campaignDescription: campaign.description || brandInfo.summary,
-        campaignAngle: campaign.angle,
-        brandName: brandInfo.name,
-        brandTone: brandInfo.tone,
-        brandValues: brandInfo.values,
-        headline: creative.headline,
-        ctaText: creative.cta_text,
-        imageMode: prompt ? "custom" : "auto",
-        imagePrompt: prompt || null,
-        imageVibe: null,
-      });
-    } catch (imageError) {
-      console.error("Image regeneration failed:", imageError);
-      return res.status(500).json({ error: "Failed to regenerate image" });
-    }
-
-    if (!newImageUrl) {
-      return res.status(500).json({ error: "Failed to regenerate image" });
-    }
+    const usedImages = db.prepare(
+      "SELECT COUNT(*) AS n FROM credit_transactions WHERE user_id = ? AND reference_id = ?"
+    ).get(userId, `creative_image_${creativeId}`).n + 1;
+    const newImageUrl = await generateCreativeImage({
+      apiKey,
+      brand: brandInfo,
+      demoOffset: Number(creativeId) + usedImages,
+      adType,
+      campaignName: campaign.name,
+      campaignDescription: campaign.description || brandInfo.summary,
+      campaignAngle: campaign.angle,
+      brandName: brandInfo.name,
+      brandTone: brandInfo.tone,
+      brandValues: brandInfo.values,
+      headline: creative.headline,
+      ctaText: creative.cta_text,
+      imageMode: prompt ? "custom" : "auto",
+      imagePrompt: prompt || null,
+      imageVibe: null,
+    });
 
     // Update creative record
-    db.prepare(`
-      UPDATE creatives
-      SET image_url = ?
-      WHERE id = ? AND campaign_id = ? AND user_id = ?
-    `).run(newImageUrl, creativeId, campaignId, userId);
+    const remainingCredits = db.transaction(() => {
+      db.prepare(`
+        UPDATE creatives
+        SET image_url = ?, show_image = 1, ai_mode = ?
+        WHERE id = ? AND campaign_id = ? AND user_id = ?
+      `).run(newImageUrl, apiKey ? "gemini" : "demo", creativeId, campaignId, userId);
 
-    // Deduct credit
-    const remainingCredits = deductCredits(
-      userId,
-      CREDITS_PER_CREATIVE,
-      `creative_image_${creativeId}`,
-      `Creative image regeneration`
-    );
+      return deductCredits(
+        userId,
+        CREDITS_PER_CREATIVE,
+        `creative_image_${creativeId}`,
+        `Creative image regeneration`
+      );
+    })();
+    deleteLocalImage(creative.image_url);
 
     return res.json({
       creative: {
@@ -782,13 +666,13 @@ router.post("/:campaignId/creatives/:creativeId/image", requireAuth, async (req,
         description: creative.description,
         ctaText: creative.cta_text,
         imageUrl: newImageUrl,
+        isDemo: !apiKey,
         createdAt: creative.created_at,
       },
       creditsRemaining: remainingCredits,
     });
   } catch (err) {
-    console.error("POST /campaigns/:campaignId/creatives/:creativeId/image error:", err);
-    return res.status(500).json({ error: err.message || "Internal server error" });
+    return sendError(res, err, "POST /campaigns/:campaignId/creatives/:creativeId/image");
   }
 });
 
@@ -805,7 +689,7 @@ router.get("/:id", requireAuth, async (req, res) => {
 
     // Get campaign
     const campaign = db.prepare(`
-      SELECT id, name, description, angle, status, created_at, updated_at
+      SELECT id, name, description, angle, status, ai_mode, created_at, updated_at
       FROM campaigns
       WHERE id = ? AND user_id = ?
     `).get(campaignId, userId);
@@ -816,14 +700,11 @@ router.get("/:id", requireAuth, async (req, res) => {
 
     // Get creatives for this campaign
     const creatives = db.prepare(`
-      SELECT id, ad_type, platform, aspect_ratio, headline, description, cta_text, 
-             image_url, extra_headlines_json, extra_descriptions_json,
-             show_image, show_headline, show_description, show_cta,
-             created_at
-      FROM creatives
+      SELECT * FROM creatives
       WHERE campaign_id = ? AND user_id = ?
-      ORDER BY created_at DESC
+      ORDER BY id DESC
     `).all(campaignId, userId);
+    const siteUrl = getBrand(userId)?.url;
 
     return res.json({
       campaign: {
@@ -832,30 +713,14 @@ router.get("/:id", requireAuth, async (req, res) => {
         description: campaign.description,
         angle: campaign.angle,
         status: campaign.status,
+        isDemo: campaign.ai_mode === "demo",
         createdAt: campaign.created_at,
         updatedAt: campaign.updated_at,
       },
-      creatives: creatives.map(c => ({
-        id: c.id,
-        adType: c.ad_type,
-        platform: c.platform,
-        aspectRatio: c.aspect_ratio,
-        headline: c.headline,
-        description: c.description,
-        ctaText: c.cta_text,
-        imageUrl: c.image_url,
-        extraHeadlines: c.extra_headlines_json ? JSON.parse(c.extra_headlines_json) : null,
-        extraDescriptions: c.extra_descriptions_json ? JSON.parse(c.extra_descriptions_json) : null,
-        imageVisible: c.show_image !== 0,
-        headerVisible: c.show_headline !== 0,
-        descriptionVisible: c.show_description !== 0,
-        ctaVisible: c.show_cta !== 0,
-        createdAt: c.created_at,
-      }))
+      creatives: creatives.map((c) => toCreative(c, siteUrl))
     });
   } catch (err) {
-    console.error("GET /campaigns/:id error:", err);
-    return res.status(500).json({ error: err.message || "Internal server error" });
+    return sendError(res, err, "GET /campaigns/:id");
   }
 });
 
@@ -888,7 +753,7 @@ router.post("/:id/creatives", requireAuth, async (req, res) => {
 
     // Check if campaign exists and belongs to user
     const campaign = db.prepare(`
-      SELECT id, name, description, angle
+      SELECT id, name, description, angle, brief_json
       FROM campaigns
       WHERE id = ? AND user_id = ?
     `).get(campaignId, userId);
@@ -907,55 +772,18 @@ router.post("/:id/creatives", requireAuth, async (req, res) => {
       });
     }
 
-    // Get brand DNA for the user
-    const brandDna = db.prepare(`
-      SELECT meta_json, summary, tagline, tone_json, values_json, overall_dna
-      FROM brand_dna
-      WHERE user_id = ? AND status = 'success'
-      ORDER BY updated_at DESC
-      LIMIT 1
-    `).get(userId);
-
-    // Parse brand DNA
-    let brandInfo = {
-      name: "Your Brand",
-      tone: "professional",
-      values: "quality, trust",
-      summary: campaign.description || campaign.name,
-    };
-
-    if (brandDna) {
-      const meta = brandDna.meta_json ? JSON.parse(brandDna.meta_json) : null;
-      const overall = brandDna.overall_dna ? JSON.parse(brandDna.overall_dna) : null;
-      const dna = overall || {
-        summary: brandDna.summary,
-        tagline: brandDna.tagline,
-        tone: brandDna.tone_json ? JSON.parse(brandDna.tone_json) : null,
-        values: brandDna.values_json ? JSON.parse(brandDna.values_json) : null,
-      };
-
-      brandInfo = {
-        name: meta?.title || "Your Brand",
-        tone: Array.isArray(dna.tone) ? dna.tone.join(", ") : dna.tone || "professional",
-        values: Array.isArray(dna.values) ? dna.values.join(", ") : dna.values || "quality, trust",
-        summary: dna.summary || campaign.description || campaign.name,
-      };
-    }
+    const brandInfo = brandFor(userId, campaign);
+    const brief = campaign.brief_json ? JSON.parse(campaign.brief_json) : null;
+    const earlier = db.prepare("SELECT headline, description FROM creatives WHERE campaign_id = ? ORDER BY id DESC").all(campaignId);
 
     const adSpec = AD_TYPE_SPECS[adType];
     const isGoogleSearch = adType === "google_search";
 
     // Generate creative content using Gemini
-    const apiKey = process.env.GEMINI_API_KEY;
-    if (!apiKey) {
-      return res.status(500).json({ error: "GEMINI_API_KEY not configured" });
-    }
-
-    const genAI = new GoogleGenerativeAI(apiKey);
-    const model = genAI.getGenerativeModel({ model: "gemini-flash-latest" });
+    const apiKey = resolveGeminiKey(req);
 
     const platformName = adSpec.platform === "instagram" ? "Instagram" : "Google Ads";
-    const formatName = adType.replace("_", " ").replace(/\b\w/g, c => c.toUpperCase());
+    const formatName = adType.replaceAll("_", " ").replace(/\b\w/g, c => c.toUpperCase());
 
     let promptExtra = "";
     if (isGoogleSearch) {
@@ -980,25 +808,17 @@ Brand Tone: ${brandInfo.tone}
 Brand Values: ${brandInfo.values}
 Campaign: ${campaign.name}
 Campaign Goal: ${campaign.angle === "educate" ? "Build authority and trust" : campaign.angle === "inspire" ? "Create emotional connection" : "Drive sales and signups"}
-Campaign Description: ${brandInfo.summary}
-
+Campaign Description: ${campaign.description || brandInfo.summary}
+About the brand: ${brandInfo.summary}
+${briefPrompt(brief)}
 Create compelling ad copy for a ${formatName} ad.
 ${promptExtra}
 
 IMPORTANT: Respond ONLY with valid JSON, no markdown, no explanation. All required fields must be present.`;
 
-    const result = await model.generateContent(prompt);
-    const response = await result.response;
-    const text = response.text().trim();
-
-    // Parse JSON response
-    const jsonMatch = text.match(/\{[\s\S]*\}/);
-    if (!jsonMatch) {
-      console.error("Failed to parse creative response:", text);
-      return res.status(500).json({ error: "Failed to generate creative content" });
-    }
-
-    const generatedContent = JSON.parse(jsonMatch[0]);
+    const generatedContent = apiKey
+      ? await generateJson(apiKey, prompt)
+      : demoCreative({ campaign, brief, brand: brandInfo, spec: adSpec, isSearch: isGoogleSearch, used: earlier });
 
     // Prepare data for database
     let headline = null;
@@ -1030,92 +850,79 @@ IMPORTANT: Respond ONLY with valid JSON, no markdown, no explanation. All requir
       }
     }
 
-    // Generate image for non-search ads using NanoBanana + Cloudinary
+    // Generate image for non-search ads. If it fails, nothing is saved or charged.
     let imageUrl = null;
     if (!isGoogleSearch) {
-      try {
-        console.log(`Generating image for ${formatName} creative...`);
-        imageUrl = await generateCreativeImage({
-          adType,
-          campaignName: campaign.name,
-          campaignDescription: campaign.description || brandInfo.summary,
-          campaignAngle: campaign.angle,
-          brandName: brandInfo.name,
-          brandTone: brandInfo.tone,
-          brandValues: brandInfo.values,
-          headline,
-          ctaText,
-          imageMode,
-          imagePrompt,
-          imageVibe,
-        });
-        console.log(`Image generated: ${imageUrl}`);
-      } catch (imageError) {
-        console.error("Image generation failed:", imageError);
-        // Continue without image - creative will still be created
-      }
+      imageUrl = await generateCreativeImage({
+        apiKey,
+        brand: brandInfo,
+        demoOffset: earlier.length,
+        adType,
+        campaignName: campaign.name,
+        campaignDescription: campaign.description || brandInfo.summary,
+        campaignAngle: campaign.angle,
+        brandName: brandInfo.name,
+        brandTone: brandInfo.tone,
+        brandValues: brandInfo.values,
+        headline,
+        ctaText,
+        imageMode,
+        imagePrompt,
+        imageVibe,
+      });
     }
 
     // Insert creative into database
-    const insertResult = db.prepare(`
-      INSERT INTO creatives (
-        campaign_id, user_id, ad_type, platform, aspect_ratio,
-        headline, description, cta_text, image_url, extra_headlines_json, extra_descriptions_json,
-        show_image, show_headline, show_description, show_cta
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-    `).run(
-      campaignId,
-      userId,
-      adType,
-      adSpec.platform,
-      adSpec.aspectRatio,
-      headline,
-      description,
-      ctaText,
-      imageUrl,
-      extraHeadlines ? JSON.stringify(extraHeadlines) : null,
-      extraDescriptions ? JSON.stringify(extraDescriptions) : null,
-      // Default visibility flags: show everything that has content
-      imageUrl && !isGoogleSearch ? 1 : 0,
-      headline ? 1 : 0,
-      description ? 1 : 0,
-      ctaText ? 1 : 0
-    );
+    const { creativeId, remainingCredits } = db.transaction(() => {
+      const insertResult = db.prepare(`
+        INSERT INTO creatives (
+          campaign_id, user_id, ad_type, platform, aspect_ratio,
+          headline, description, cta_text, image_url, extra_headlines_json, extra_descriptions_json,
+          show_image, show_headline, show_description, show_cta, ai_mode
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `).run(
+        campaignId,
+        userId,
+        adType,
+        adSpec.platform,
+        adSpec.aspectRatio,
+        headline,
+        description,
+        ctaText,
+        imageUrl,
+        extraHeadlines ? JSON.stringify(extraHeadlines) : null,
+        extraDescriptions ? JSON.stringify(extraDescriptions) : null,
+        // Default visibility flags: show everything that has content
+        imageUrl && !isGoogleSearch ? 1 : 0,
+        headline ? 1 : 0,
+        description ? 1 : 0,
+        ctaText && brief?.includeCta !== false ? 1 : 0,
+        apiKey ? "gemini" : "demo"
+      );
 
-    const creativeId = insertResult.lastInsertRowid;
+      const creativeId = insertResult.lastInsertRowid;
 
-    // Deduct credit after successful generation
-    const remainingCredits = deductCredits(
-      userId,
-      CREDITS_PER_CREATIVE,
-      `creative_${creativeId}`,
-      `Creative generation: ${formatName}`
-    );
+      // Deduct credit after successful generation
+      const remainingCredits = deductCredits(
+        userId,
+        CREDITS_PER_CREATIVE,
+        `creative_${creativeId}`,
+        `Creative generation: ${formatName}`
+      );
+      return { creativeId, remainingCredits };
+    })();
 
     // Update campaign's updated_at timestamp
     db.prepare(`UPDATE campaigns SET updated_at = ? WHERE id = ?`)
       .run(new Date().toISOString(), campaignId);
 
     return res.status(201).json({
-      creative: {
-        id: creativeId,
-        adType,
-        platform: adSpec.platform,
-        aspectRatio: adSpec.aspectRatio,
-        headline,
-        description,
-        ctaText,
-        imageUrl,
-        extraHeadlines,
-        extraDescriptions,
-        createdAt: new Date().toISOString(),
-      },
+      creative: toCreative(db.prepare("SELECT * FROM creatives WHERE id = ?").get(creativeId), brandInfo.url),
       creditsRemaining: remainingCredits,
     });
 
   } catch (err) {
-    console.error("POST /campaigns/:id/creatives error:", err);
-    return res.status(500).json({ error: err.message || "Internal server error" });
+    return sendError(res, err, "POST /campaigns/:id/creatives");
   }
 });
 

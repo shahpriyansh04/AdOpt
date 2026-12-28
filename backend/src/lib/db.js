@@ -215,6 +215,32 @@ export function initDb() {
       );
     }
   }
+
+  // Migration: columns added later
+  const addedColumns = [
+    ["users", "company TEXT"],
+    ["users", "website TEXT"],
+    ["brand_dna", "ai_mode TEXT"],
+    ["campaign_suggestions", "ai_mode TEXT"],
+    ["campaigns", "ai_mode TEXT"],
+    ["campaigns", "brief_json TEXT"],
+    ["creatives", "ai_mode TEXT"],
+    ["creatives", "brightness INTEGER DEFAULT 50"],
+    ["creatives", "font_size INTEGER"],
+  ];
+  for (const [table, column] of addedColumns) {
+    const name = column.split(" ")[0];
+    const exists = db.prepare(`SELECT 1 FROM pragma_table_info(?) WHERE name = ?`).get(table, name);
+    if (!exists) db.exec(`ALTER TABLE ${table} ADD COLUMN ${column}`);
+  }
+
+  // Crawls run in this process, so any that were running when it stopped are lost.
+  const lost = JSON.stringify({ message: "The analysis was interrupted. Please start it again." });
+  db.prepare("UPDATE scrape_jobs SET status = 'failed', error_json = ? WHERE status IN ('queued', 'running')").run(lost);
+  db.exec(`
+    UPDATE brand_dna SET status = 'failed' WHERE status IN ('queued', 'running');
+    UPDATE brand_dna SET instagram_status = 'failed' WHERE instagram_status = 'running';
+  `);
 }
 
 export function getDb() {

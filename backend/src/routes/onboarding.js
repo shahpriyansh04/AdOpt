@@ -3,11 +3,13 @@ import { getDb } from "../lib/db.js";
 import { runScrapeJob } from "../services/scraper/playwrightScrape.js";
 import { runInstagramScrape, getExistingWebsiteDna } from "../services/scraper/instagramScrape.js";
 import { requireAuth } from "../middleware/auth.js";
+import { resolveGeminiKey } from "../lib/gemini.js";
+import { assertPublicUrl } from "../lib/net.js";
 
 const router = Router();
 
 // URL validation regex as per spec
-const URL_REGEX = /^https?:\/\/(www\.)?[-a-zA-Z0-9@:%._\+~#=]{1,256}\.[a-zA-Z0-9()]{1,6}\b([-a-zA-Z0-9()@:%_\+.~#?&//=]*)$/;
+const URL_REGEX = /^https?:\/\/(www\.)?[-a-zA-Z0-9@:%._\+~#=]{1,256}\.[a-zA-Z0-9()]{1,24}\b([-a-zA-Z0-9()@:%_\+.~#?&//=]*)$/;
 
 /**
  * Normalize URL:
@@ -79,6 +81,16 @@ router.post("/initiate", requireAuth, async (req, res) => {
       });
     }
     
+    try {
+      await assertPublicUrl(normalizedUrl);
+    } catch (err) {
+      return res.status(400).json({
+        error: err.code === "EBLOCKED"
+          ? "Please enter the address of a public website."
+          : "We could not find this website. Check the address and try again."
+      });
+    }
+
     const db = getDb();
     const jobId = generateJobId();
     const now = new Date().toISOString();
@@ -106,16 +118,17 @@ router.post("/initiate", requireAuth, async (req, res) => {
     // Start async scrape (fire-and-forget, no await)
     const scrapeOptions = {
       deviceEmulation: options.device_emulation || "desktop",
-      timeoutMs: options.timeout_ms || 30000
+      timeoutMs: Math.min(Number(options.timeout_ms) || 30000, 60000),
+      apiKey: resolveGeminiKey(req)
     };
     
     runScrapeJob(jobId, normalizedUrl, scrapeOptions).catch(err => {
-      console.error(`Scrape job ${jobId} failed:`, err);
+      console.error(`Scrape job ${jobId} failed:`, err.message);
     });
     
   } catch (err) {
     console.error("POST /initiate error:", err);
-    return res.status(500).json({ error: err.message || "Internal server error" });
+    return res.status(500).json({ error: "Internal server error" });
   }
 });
 
@@ -168,13 +181,14 @@ router.get("/status/:job_id", requireAuth, async (req, res) => {
       const brandDna = db.prepare(`
         SELECT meta_json, visual_candidates_json, computed_styles_json, palette_json,
                summary, tagline, tone_json, values_json, aesthetic_json, all_images_json, pages_crawled,
-               instagram_username, instagram_posts, instagram_dna, overall_dna, instagram_status
+               instagram_username, instagram_posts, instagram_dna, overall_dna, instagram_status, ai_mode
         FROM brand_dna
         WHERE job_id = ?
       `).get(job_id);
       
       if (brandDna) {
         response.brand_dna = {
+          ai_mode: brandDna.ai_mode || "gemini",
           meta: brandDna.meta_json ? JSON.parse(brandDna.meta_json) : null,
           visual_candidates: brandDna.visual_candidates_json ? JSON.parse(brandDna.visual_candidates_json) : null,
           computed_styles: brandDna.computed_styles_json ? JSON.parse(brandDna.computed_styles_json) : null,
@@ -201,7 +215,7 @@ router.get("/status/:job_id", requireAuth, async (req, res) => {
     
   } catch (err) {
     console.error("GET /status/:job_id error:", err);
-    return res.status(500).json({ error: err.message || "Internal server error" });
+    return res.status(500).json({ error: "Internal server error" });
   }
 });
 
@@ -231,6 +245,7 @@ router.get("/brand-dna/:job_id", requireAuth, async (req, res) => {
     }
     
     return res.json({
+      ai_mode: brandDna.ai_mode || "gemini",
       job_id: brandDna.job_id,
       url: brandDna.url,
       normalized_url: brandDna.normalized_url,
@@ -259,7 +274,7 @@ router.get("/brand-dna/:job_id", requireAuth, async (req, res) => {
     
   } catch (err) {
     console.error("GET /brand-dna/:job_id error:", err);
-    return res.status(500).json({ error: err.message || "Internal server error" });
+    return res.status(500).json({ error: "Internal server error" });
   }
 });
 
@@ -329,7 +344,7 @@ router.get("/user-status", requireAuth, async (req, res) => {
     
   } catch (err) {
     console.error("GET /user-status error:", err);
-    return res.status(500).json({ error: err.message || "Internal server error" });
+    return res.status(500).json({ error: "Internal server error" });
   }
 });
 
@@ -417,13 +432,13 @@ router.post("/instagram", requireAuth, async (req, res) => {
     const existingWebsiteDna = getExistingWebsiteDna(job_id);
     
     // Start async Instagram scrape (fire-and-forget)
-    runInstagramScrape(job_id, cleanUsername, existingWebsiteDna).catch(err => {
-      console.error(`Instagram scrape for ${job_id} failed:`, err);
+    runInstagramScrape(job_id, cleanUsername, existingWebsiteDna, resolveGeminiKey(req)).catch(err => {
+      console.error(`Instagram scrape for ${job_id} failed:`, err.message);
     });
     
   } catch (err) {
     console.error("POST /instagram error:", err);
-    return res.status(500).json({ error: err.message || "Internal server error" });
+    return res.status(500).json({ error: "Internal server error" });
   }
 });
 

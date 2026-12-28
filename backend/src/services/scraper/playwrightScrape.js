@@ -1,8 +1,10 @@
 import { chromium } from "playwright";
 import sharp from "sharp";
-import fetch from "node-fetch";
-import { GoogleGenerativeAI } from "@google/generative-ai";
 import { getDb } from "../../lib/db.js";
+import { AiError, generateJson } from "../../lib/gemini.js";
+import { crawlProxyUrl, safeFetch } from "../../lib/net.js";
+import { brandNameFrom } from "../brand.js";
+import { demoWebsiteDna } from "../demo.js";
 
 // Configuration
 const MAX_PAGES_TO_CRAWL = 10; // Limit pages to avoid infinite crawling
@@ -52,6 +54,7 @@ function updateBrandDna(jobId, status, data) {
         tone_json = ?,
         values_json = ?,
         aesthetic_json = ?,
+        ai_mode = ?,
         all_images_json = ?,
         pages_crawled = ?,
         updated_at = ?
@@ -67,6 +70,7 @@ function updateBrandDna(jobId, status, data) {
     data.llmInsights?.tone ? JSON.stringify(data.llmInsights.tone) : null,
     data.llmInsights?.values ? JSON.stringify(data.llmInsights.values) : null,
     data.llmInsights?.aesthetic ? JSON.stringify(data.llmInsights.aesthetic) : null,
+    data.aiMode || null,
     data.allImages ? JSON.stringify(data.allImages) : null,
     data.pagesCrawled ? JSON.stringify(data.pagesCrawled) : null,
     now,
@@ -311,23 +315,32 @@ async function extractPalette(screenshotBuffer) {
   try {
     const { data, info } = await sharp(screenshotBuffer)
       .resize(100, 100, { fit: "cover" })
+      .removeAlpha()
       .raw()
       .toBuffer({ resolveWithObject: true });
 
-    const colorCounts = new Map();
-
-    for (let i = 0; i < data.length; i += 3) {
-      const r = Math.round(data[i] / 32) * 32;
-      const g = Math.round(data[i + 1] / 32) * 32;
-      const b = Math.round(data[i + 2] / 32) * 32;
-      const hex = `#${r.toString(16).padStart(2, "0")}${g.toString(16).padStart(2, "0")}${b.toString(16).padStart(2, "0")}`;
-      colorCounts.set(hex, (colorCounts.get(hex) || 0) + 1);
+    // Count pixels in coarse buckets, keeping the real average colour of each.
+    const buckets = new Map();
+    for (let i = 0; i < data.length; i += info.channels) {
+      const key = [data[i], data[i + 1], data[i + 2]].map((v) => v >> 5).join();
+      const bucket = buckets.get(key) || { count: 0, r: 0, g: 0, b: 0 };
+      bucket.count++;
+      bucket.r += data[i];
+      bucket.g += data[i + 1];
+      bucket.b += data[i + 2];
+      buckets.set(key, bucket);
     }
+    const ranked = [...buckets.values()]
+      .sort((a, b) => b.count - a.count)
+      .map(({ count, r, g, b }) => [r, g, b].map((v) => Math.round(v / count)));
 
-    const sortedColors = Array.from(colorCounts.entries())
-      .sort((a, b) => b[1] - a[1])
-      .slice(0, 5)
-      .map(([color]) => color);
+    // Take the most common colours, skipping near-duplicates of ones already taken.
+    const picked = [];
+    for (const color of ranked) {
+      if (picked.length === 5) break;
+      if (picked.every((p) => Math.hypot(...p.map((v, i) => v - color[i])) > 45)) picked.push(color);
+    }
+    const sortedColors = picked.map((c) => `#${c.map((v) => v.toString(16).padStart(2, "0")).join("")}`);
 
     return {
       dominantColors: sortedColors,
@@ -340,21 +353,12 @@ async function extractPalette(screenshotBuffer) {
 }
 
 /**
- * Generate brand insights using Gemini LLM
+ * Generate brand insights using Gemini LLM (or the demo answer when there is no key)
  */
-async function generateLLMInsights(meta, allText, url) {
-  const apiKey = process.env.GEMINI_API_KEY;
+async function generateLLMInsights(meta, allText, url, apiKey) {
+  if (!apiKey) return demoWebsiteDna({ ...meta, siteText: allText }, brandNameFrom(meta, url));
 
-  if (!apiKey) {
-    console.warn("GEMINI_API_KEY not set, skipping LLM insights");
-    return null;
-  }
-
-  try {
-    const genAI = new GoogleGenerativeAI(apiKey);
-    const model = genAI.getGenerativeModel({ model: "gemini-flash-latest" });
-
-    const prompt = `Analyze this website content and generate brand insights.
+  const prompt = `Analyze this website content and generate brand insights.
 
 Website URL: ${url}
 Title: ${meta.title || 'Unknown'}
@@ -377,24 +381,7 @@ Based on this information, provide:
 Respond ONLY in this exact JSON format, no markdown, no explanation:
 {"summary": "...", "tagline": "...", "tone": ["adj1", "adj2"], "values": ["value1", "value2", "value3"], "aesthetic": ["adj1", "adj2"]}`;
 
-    const result = await model.generateContent(prompt);
-    const response = await result.response;
-    const text = response.text().trim();
-
-    // Parse JSON response
-    const jsonMatch = text.match(/\{[\s\S]*\}/);
-    if (jsonMatch) {
-      const insights = JSON.parse(jsonMatch[0]);
-      console.log("LLM Insights generated:", insights);
-      return insights;
-    }
-
-    console.warn("Could not parse LLM response:", text);
-    return null;
-  } catch (err) {
-    console.error("LLM insights generation error:", err);
-    return null;
-  }
+  return generateJson(apiKey, prompt);
 }
 
 /**
@@ -404,6 +391,8 @@ async function crawlMultiplePages(page, context, baseUrl, jobId) {
   const visitedUrls = new Set();
   const allImages = [];
   const allText = [];
+  const headings = new Set();
+  const sentences = new Set();
   const urlsToVisit = [baseUrl];
   const pagesCrawled = [];
 
@@ -437,6 +426,14 @@ async function crawlMultiplePages(page, context, baseUrl, jobId) {
           .join(' ');
       });
       allText.push(pageText);
+
+      // Product names and full sentences, kept apart so demo copy can quote the brand
+      const parts = await page.evaluate(() => {
+        const texts = (selector) => [...document.querySelectorAll(selector)].map((el) => el.textContent.replace(/\s+/g, " ").trim());
+        return { headings: texts("h3"), sentences: texts("main p, article p, section p, h1 + p").flatMap((t) => t.split(/(?<=[.!?])\s+/)) };
+      });
+      parts.headings.filter((h) => h && h.length <= 40).forEach((h) => headings.add(h));
+      parts.sentences.filter((t) => t.length >= 25 && t.length <= 160).forEach((t) => sentences.add(t));
 
       // Extract internal links for further crawling
       const internalLinks = await extractInternalLinks(page, baseUrl);
@@ -485,6 +482,8 @@ async function crawlMultiplePages(page, context, baseUrl, jobId) {
   return {
     images: uniqueImages.slice(0, MAX_IMAGES_TOTAL),
     text: allText.join(' ').substring(0, 5000),
+    headings: [...headings].slice(0, 20),
+    sentences: [...sentences].slice(0, 40),
     pagesCrawled
   };
 }
@@ -495,16 +494,16 @@ async function crawlMultiplePages(page, context, baseUrl, jobId) {
  */
 async function lightFetch(url) {
   try {
-    const response = await fetch(url, {
+    const response = await safeFetch(url, {
       headers: {
         "User-Agent": getRandomUserAgent(),
         "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
         "Accept-Language": "en-US,en;q=0.9",
         "Cache-Control": "no-cache"
       },
-      timeout: 15000,
-      redirect: "follow"
+      size: 5 * 1024 * 1024
     });
+    if (!response.ok) throw new Error(`The website answered with status ${response.status}`);
 
     const html = await response.text();
     const baseUrl = new URL(url);
@@ -679,11 +678,33 @@ async function lightFetch(url) {
   }
 }
 
+// A browser needs a few hundred MB, so crawls wait for each other by default.
+const MAX_CRAWLS = Number(process.env.MAX_CONCURRENT_CRAWLS) || 1;
+let running = 0;
+const waiting = [];
+
+/** Runs a browser task when a slot is free. */
+export async function withCrawlSlot(task) {
+  if (running >= MAX_CRAWLS) await new Promise((resolve) => waiting.push(resolve));
+  else running++;
+  try {
+    return await task();
+  } finally {
+    const next = waiting.shift();
+    if (next) next();
+    else running--;
+  }
+}
+
+export function runScrapeJob(jobId, url, options = {}) {
+  return withCrawlSlot(() => scrape(jobId, url, options));
+}
+
 /**
  * Main scrape function
  */
-export async function runScrapeJob(jobId, url, options = {}) {
-  const { timeoutMs = 45000 } = options;
+async function scrape(jobId, url, options) {
+  const { timeoutMs = 45000, apiKey = null } = options;
 
   let browser = null;
 
@@ -695,12 +716,12 @@ export async function runScrapeJob(jobId, url, options = {}) {
     // Launch with stealth-like settings
     browser = await chromium.launch({
       headless: true,
+      proxy: { server: await crawlProxyUrl() },
       args: [
         "--no-sandbox",
         "--disable-setuid-sandbox",
         "--disable-blink-features=AutomationControlled",
         "--disable-features=IsolateOrigins,site-per-process",
-        "--disable-web-security",
         "--disable-dev-shm-usage",
         "--no-first-run",
         "--no-default-browser-check",
@@ -789,7 +810,8 @@ export async function runScrapeJob(jobId, url, options = {}) {
         extractedData.llmInsights = await generateLLMInsights(
           extractedData.meta,
           extractedData.meta.fullText,
-          url
+          url,
+          apiKey
         );
       }
     } else {
@@ -817,10 +839,10 @@ export async function runScrapeJob(jobId, url, options = {}) {
 
       // Generate LLM insights
       const combinedText = [meta.fullText, crawlResult.text].filter(Boolean).join(' ');
-      const llmInsights = await generateLLMInsights(meta, combinedText, url);
+      const llmInsights = await generateLLMInsights(meta, combinedText, url, apiKey);
 
       extractedData = {
-        meta,
+        meta: { ...meta, siteText: crawlResult.text, headings: crawlResult.headings, sentences: crawlResult.sentences },
         visualCandidates: {
           logos: logos.slice(0, 5).map(l => ({ src: l.src, alt: l.alt || '', type: l.type, score: 0.9 })),
           heroImages: heroes.map(h => h.src).slice(0, 5),
@@ -837,6 +859,7 @@ export async function runScrapeJob(jobId, url, options = {}) {
     }
 
     // Save to database
+    extractedData.aiMode = apiKey ? "gemini" : "demo";
     updateBrandDna(jobId, "success", extractedData);
     updateJobStatus(jobId, "success");
 
@@ -845,25 +868,34 @@ export async function runScrapeJob(jobId, url, options = {}) {
     return extractedData;
 
   } catch (err) {
-    console.error(`[${jobId}] Scrape failed:`, err);
+    console.error(`[${jobId}] Scrape failed:`, err.message);
+
+    // The site was read but the AI call failed: fetching the site again would not help
+    if (err instanceof AiError) {
+      updateJobStatus(jobId, "failed", { message: err.message, code: err.code });
+      updateBrandDna(jobId, "failed", {});
+      return null;
+    }
 
     // Try light fetch as final fallback
     try {
       console.log(`[${jobId}] Attempting final light fetch fallback`);
       const fallbackData = await lightFetch(url);
-      fallbackData.llmInsights = await generateLLMInsights(fallbackData.meta, fallbackData.meta?.fullText, url);
+      fallbackData.llmInsights = await generateLLMInsights(fallbackData.meta, fallbackData.meta?.fullText, url, apiKey);
+      fallbackData.aiMode = apiKey ? "gemini" : "demo";
       updateBrandDna(jobId, "success", fallbackData);
       updateJobStatus(jobId, "success");
       return fallbackData;
     } catch (fallbackErr) {
       const errorData = {
-        message: err.message,
-        stack: err.stack,
-        fallbackError: fallbackErr.message
+        message: fallbackErr instanceof AiError
+          ? fallbackErr.message
+          : "We could not open this website. Check the address and try again."
       };
       updateJobStatus(jobId, "failed", errorData);
       updateBrandDna(jobId, "failed", {});
-      throw err;
+      console.error(`[${jobId}] Fallback failed:`, fallbackErr.message);
+      return null;
     }
 
   } finally {
