@@ -1,12 +1,12 @@
 "use client";
 
 import { useState, useEffect, useCallback, useRef } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import Pill from "@/components/ui/Pill";
+import DemoBadge from "@/components/ui/DemoBadge";
 import { useAuth } from "@/contexts/AuthContext";
-
-// API base URL
-const API_BASE = process.env.NEXT_PUBLIC_API_BASE || "http://localhost:4000";
+import { apiFetch, getGeminiKey, proxiedImage } from "@/lib/api";
 
 // Loading messages for Instagram scrape
 const INSTAGRAM_LOADING_MESSAGES = [
@@ -20,7 +20,7 @@ const INSTAGRAM_LOADING_MESSAGES = [
 
 export default function BrandDNAView() {
   const router = useRouter();
-  const { isAuthenticated, isLoading: authLoading, getAuthHeaders, checkUserStatus } = useAuth();
+  const { isAuthenticated, isLoading: authLoading, checkUserStatus } = useAuth();
   const [brandData, setBrandData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -68,11 +68,11 @@ export default function BrandDNAView() {
       .filter(Boolean)
       .filter((v, i, a) => a.indexOf(v) === i);
 
-    const proxiedImages = allImageUrls.map((url) => `/api/proxy-image?url=${encodeURIComponent(url)}`);
+    const proxiedImages = allImageUrls.map(proxiedImage);
     const meta = dna.meta || {};
 
     return {
-      colors: colors.length > 0 ? colors : ["#1a1a2e", "#16213e", "#0f3460", "#e94560", "#f5f5f5"],
+      colors,
       typography: {
         heading: cleanFont(fontHeaders),
         body: cleanFont(fontBody),
@@ -87,7 +87,7 @@ export default function BrandDNAView() {
       meta: {
         title: meta.title || meta.ogTitle || "Your Brand",
         description: meta.description || meta.ogDescription || null,
-        logo: logos[0]?.src ? `/api/proxy-image?url=${encodeURIComponent(logos[0].src)}` : null,
+        logo: logos[0]?.src ? proxiedImage(logos[0].src) : null,
       },
       pagesCrawled: dna.pages_crawled || [],
       url: normalizedUrl,
@@ -113,9 +113,7 @@ export default function BrandDNAView() {
 
       setCurrentJobId(jobId);
 
-      const res = await fetch(`${API_BASE}/api/v1/onboarding/status/${jobId}`, {
-        headers: getAuthHeaders(),
-      });
+      const res = await apiFetch(`/api/v1/onboarding/status/${jobId}`);
 
       if (res.status === 401) {
         router.push("/auth/login");
@@ -148,12 +146,13 @@ export default function BrandDNAView() {
 
         setBrandData({
           website: websiteDna,
-          instagram: instagramDna ? {
+          instagram: instagramDna && !instagramDna.error ? {
             ...instagramDna,
             posts: instagramPosts,
             username: instagramUsernameSaved,
           } : null,
           overall: overallDna,
+          isDemo: dna.ai_mode === "demo",
           instagramStatus: instagramStatus,
           instagramUsername: instagramUsernameSaved,
         });
@@ -187,7 +186,7 @@ export default function BrandDNAView() {
     } finally {
       setLoading(false);
     }
-  }, [getAuthHeaders, checkUserStatus, router]);
+  }, [checkUserStatus, router]);
 
   // Initial load
   useEffect(() => {
@@ -225,9 +224,7 @@ export default function BrandDNAView() {
     if (!currentJobId) return;
     
     try {
-      const res = await fetch(`${API_BASE}/api/v1/onboarding/status/${currentJobId}`, {
-        headers: getAuthHeaders(),
-      });
+      const res = await apiFetch(`/api/v1/onboarding/status/${currentJobId}`);
       
       if (!res.ok) return;
       
@@ -258,7 +255,14 @@ export default function BrandDNAView() {
     } catch (err) {
       console.error("Instagram polling error:", err);
     }
-  }, [currentJobId, getAuthHeaders, fetchBrandDna]);
+  }, [currentJobId, fetchBrandDna]);
+
+  // Also covers a page reload while the analysis is running
+  useEffect(() => {
+    if (igStatus !== "running" || !currentJobId) return;
+    igPollingRef.current = setInterval(pollInstagramStatus, 2000);
+    return () => clearInterval(igPollingRef.current);
+  }, [igStatus, currentJobId, pollInstagramStatus]);
 
   // Connect Instagram handler
   const handleConnectInstagram = async () => {
@@ -272,12 +276,8 @@ export default function BrandDNAView() {
     setIgLoadingMessage(0);
     
     try {
-      const res = await fetch(`${API_BASE}/api/v1/onboarding/instagram`, {
+      const res = await apiFetch("/api/v1/onboarding/instagram", {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          ...getAuthHeaders(),
-        },
         body: JSON.stringify({
           job_id: currentJobId,
           instagram_username: usernameToUse,
@@ -291,9 +291,6 @@ export default function BrandDNAView() {
         setIgError(data.error || 'Failed to start Instagram analysis');
         return;
       }
-      
-      // Start polling for status
-      igPollingRef.current = setInterval(pollInstagramStatus, 2000);
       
     } catch (err) {
       console.error("Instagram connect error:", err);
@@ -396,6 +393,19 @@ export default function BrandDNAView() {
               ? `Analysis of ${websiteDna.meta.title}`
               : "We've analyzed your brand. Here's what we found."}
           </p>
+          {(brandData?.isDemo || brandData?.instagram?.demo) && (
+            <p className="mt-4 text-xs text-white/50">
+              <DemoBadge className="mr-2">Demo analysis</DemoBadge>
+              {activeTab === "website"
+                ? "Colors, fonts and images come from your site. The written analysis is simulated."
+                : "Instagram posts and the written analysis are simulated from your website."}{" "}
+              {getGeminiKey() ? (
+                <Link href="/onboarding?restart=1" className="text-[#e8a87c] hover:underline">Analyze again with your key</Link>
+              ) : (
+                <Link href="/dashboard/settings" className="text-[#e8a87c] hover:underline">Add an API key</Link>
+              )}
+            </p>
+          )}
         </div>
 
         {/* Tabs */}
@@ -586,6 +596,7 @@ export default function BrandDNAView() {
                   Color Palette
                 </span>
                 <div className="flex items-center gap-3">
+                  {!websiteDna.colors?.length && <span className="text-white/30 text-sm">Not detected</span>}
                   {websiteDna.colors?.map((color, i) => (
                     <div
                       key={i}
@@ -779,6 +790,7 @@ export default function BrandDNAView() {
                         <span className="absolute left-4 top-1/2 -translate-y-1/2 text-white/30">@</span>
                         <input
                           type="text"
+                          aria-label="Instagram username"
                           value={instagramUsername}
                           onChange={(e) => setInstagramUsername(e.target.value.replace(/^@/, ""))}
                           placeholder={brandData.instagramUsername || "username"}
@@ -814,6 +826,7 @@ export default function BrandDNAView() {
                         <span className="absolute left-4 top-1/2 -translate-y-1/2 text-white/30">@</span>
                         <input
                           type="text"
+                          aria-label="Instagram username"
                           value={instagramUsername}
                           onChange={(e) => setInstagramUsername(e.target.value.replace(/^@/, ""))}
                           placeholder="username"
@@ -868,11 +881,11 @@ export default function BrandDNAView() {
                             {activeDna.posts.slice(0, 12).map((post, i) => (
                               <a
                                 key={post.shortcode || i}
-                                href={post.url}
+                                href={post.url || undefined}
                                 target="_blank"
                                 rel="noopener noreferrer"
                                 className="aspect-square bg-cover bg-center bg-[#252233] hover:opacity-80 transition-opacity"
-                                style={{ backgroundImage: post.thumbnail ? `url(${post.thumbnail})` : undefined }}
+                                style={{ backgroundImage: post.thumbnail ? `url(${proxiedImage(post.thumbnail)})` : undefined }}
                               />
                             ))}
                           </div>
@@ -1004,6 +1017,7 @@ export default function BrandDNAView() {
               </div>
               <button
                 onClick={() => setShowAllImages(false)}
+                aria-label="Close"
                 className="text-white/50 hover:text-white text-2xl leading-none"
               >
                 ×
@@ -1017,8 +1031,7 @@ export default function BrandDNAView() {
                     className="aspect-square bg-cover bg-center bg-[#252233] rounded-xl cursor-pointer hover:opacity-80 transition-opacity"
                     style={{ backgroundImage: `url(${img})` }}
                     onClick={() => {
-                      const originalUrl = decodeURIComponent(img.replace("/api/proxy-image?url=", ""));
-                      window.open(originalUrl, "_blank");
+                      window.open(new URL(img).searchParams.get("url"), "_blank", "noopener");
                     }}
                   />
                 ))}

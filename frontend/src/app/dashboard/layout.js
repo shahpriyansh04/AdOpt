@@ -4,7 +4,11 @@ import { useState, useEffect } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import Drawer, { DrawerItem, DrawerSeparator } from "@/components/ui/Drawer";
+import Button from "@/components/ui/Button";
+import Modal from "@/components/ui/Modal";
+import Notice from "@/components/ui/Notice";
 import { useAuth } from "@/contexts/AuthContext";
+import { apiJson } from "@/lib/api";
 import { 
   LayoutGrid, 
   Megaphone, 
@@ -28,6 +32,8 @@ export default function DashboardLayout({ children }) {
   const router = useRouter();
   const { isAuthenticated, isLoading, logout, user } = useAuth();
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [confirmReset, setConfirmReset] = useState(false);
+  const [resetError, setResetError] = useState(null);
 
   // Protect dashboard routes
   useEffect(() => {
@@ -35,6 +41,23 @@ export default function DashboardLayout({ children }) {
       router.push("/auth/login");
     }
   }, [isLoading, isAuthenticated, router]);
+
+  const openPage = (href) => () => {
+    setSettingsOpen(false);
+    router.push(href);
+  };
+
+  const handleReset = async () => {
+    setResetError(null);
+    try {
+      await apiJson("/api/auth/me/data", { method: "DELETE" });
+      localStorage.removeItem("scrapeJobId");
+      setConfirmReset(false);
+      router.push("/onboarding");
+    } catch (err) {
+      setResetError(err.message);
+    }
+  };
 
   const handleLogout = () => {
     logout();
@@ -80,7 +103,7 @@ export default function DashboardLayout({ children }) {
           {/* Navigation */}
           <nav className="space-y-1">
             {navItems.map((item) => {
-              const isActive = pathname === item.href;
+              const isActive = pathname === item.href || (item.href !== "/dashboard" && pathname.startsWith(item.href));
               const Icon = item.icon;
               
               return (
@@ -140,7 +163,7 @@ export default function DashboardLayout({ children }) {
       </aside>
 
       {/* Main Content */}
-      <main className="flex-1 min-h-screen overflow-auto">
+      <main className="flex-1 min-w-0 min-h-screen overflow-auto">
         {children}
       </main>
 
@@ -151,16 +174,24 @@ export default function DashboardLayout({ children }) {
         title="Settings"
       >
         <div className="space-y-1">
-          <DrawerItem>Account</DrawerItem>
+          <DrawerItem onClick={openPage("/dashboard/profile")}>Account</DrawerItem>
           <DrawerItem>Notifications</DrawerItem>
-          <DrawerItem>Billing</DrawerItem>
-          <DrawerItem>Integrations</DrawerItem>
+          <DrawerItem onClick={openPage("/dashboard/credits")}>Billing</DrawerItem>
+          <DrawerItem onClick={openPage("/dashboard/settings")}>Integrations</DrawerItem>
         </div>
         
         <DrawerSeparator />
         
         <div className="space-y-1">
-          <DrawerItem className="text-red-400 hover:text-red-300">Reset Data</DrawerItem>
+          <DrawerItem
+            className="text-red-400 hover:text-red-300"
+            onClick={() => {
+              setSettingsOpen(false);
+              setConfirmReset(true);
+            }}
+          >
+            Reset Data
+          </DrawerItem>
         </div>
         
         <DrawerSeparator />
@@ -175,6 +206,14 @@ export default function DashboardLayout({ children }) {
           <p className="text-xs text-white/30 text-center">AdOpt v1.0.0</p>
         </div>
       </Drawer>
+
+      <Modal isOpen={confirmReset} onClose={() => setConfirmReset(false)} title="Reset all data?">
+        <p className="text-sm text-white/60 mb-6">
+          Your brand DNA, campaigns and creatives will be deleted. Your account and credits stay. This cannot be undone.
+        </p>
+        {resetError && <Notice className="mb-4">{resetError}</Notice>}
+        <Button className="w-full" onClick={handleReset}>Delete and start over</Button>
+      </Modal>
     </div>
   );
 }

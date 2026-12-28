@@ -4,12 +4,14 @@ import { useState, useEffect } from "react";
 import { useRouter, useParams, useSearchParams } from "next/navigation";
 import Button from "@/components/ui/Button";
 import Pill from "@/components/ui/Pill";
+import DemoBadge from "@/components/ui/DemoBadge";
+import Notice from "@/components/ui/Notice";
+import { useDraft } from "@/lib/useDraft";
+import { apiFetch, assetUrl } from "@/lib/api";
 import Input from "@/components/ui/Input";
 import Slider from "@/components/ui/Slider";
 import { Accordion, AccordionItem } from "@/components/ui/Accordion";
 import { Wand2, Undo2, Redo2, Save, X, Loader2, Coins } from "lucide-react";
-
-const API_BASE = process.env.NEXT_PUBLIC_API_BASE || "http://localhost:4000";
 
 export default function EditorPage() {
   const router = useRouter();
@@ -22,23 +24,20 @@ export default function EditorPage() {
   const [error, setError] = useState(null);
   const [creative, setCreative] = useState(null);
 
-  const [headline, setHeadline] = useState("");
-  const [description, setDescription] = useState("");
-  const [cta, setCta] = useState("");
-  const [fontSize, setFontSize] = useState(32);
-  const [imageVisible, setImageVisible] = useState(true);
-  const [headerVisible, setHeaderVisible] = useState(true);
-  const [descVisible, setDescVisible] = useState(true);
-  const [ctaVisible, setCtaVisible] = useState(true);
+  // Everything the user can edit, with undo and redo
+  const { draft, setDraft, edit, undo, redo, canUndo, canRedo } = useDraft();
+  const { headline, description, cta, fontSize, brightness, imageVisible, headerVisible, descVisible, ctaVisible } = draft || {};
+
   const [version, setVersion] = useState(1);
   const [showImageModal, setShowImageModal] = useState(false);
   const [imagePrompt, setImagePrompt] = useState("");
   const [replacingImage, setReplacingImage] = useState(false);
   const [saving, setSaving] = useState(false);
   const [showSavedToast, setShowSavedToast] = useState(false);
+  const [actionError, setActionError] = useState(null);
 
   const openReplaceImageModal = () => {
-    setImagePrompt((prev) => prev || "");
+    setActionError(null);
     setShowImageModal(true);
   };
 
@@ -52,15 +51,12 @@ export default function EditorPage() {
     }
 
     setReplacingImage(true);
+    setActionError(null);
     try {
-      const res = await fetch(
-        `${API_BASE}/api/v1/campaigns/${campaignId}/creatives/${creativeId}/image`,
+      const res = await apiFetch(
+        `/api/v1/campaigns/${campaignId}/creatives/${creativeId}/image`,
         {
           method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${token}`,
-          },
           body: JSON.stringify({
             prompt: imagePrompt || null,
           }),
@@ -81,15 +77,15 @@ export default function EditorPage() {
         setCreative((prev) => ({
           ...prev,
           imageUrl: data.creative.imageUrl,
+          isDemo: data.creative.isDemo,
         }));
         setVersion((v) => v + 1);
-        setImageVisible(true);
+        setDraft((current) => ({ ...current, imageVisible: true }));
       }
 
       setShowImageModal(false);
     } catch (err) {
-      console.error("Replace image error:", err);
-      setError(err.message || "Failed to regenerate image");
+      setActionError(err.message || "Failed to regenerate image");
     } finally {
       setReplacingImage(false);
     }
@@ -111,9 +107,7 @@ export default function EditorPage() {
       }
 
       try {
-        const res = await fetch(`${API_BASE}/api/v1/campaigns/${campaignId}/creatives/${creativeId}`, {
-          headers: { Authorization: `Bearer ${token}` },
-        });
+        const res = await apiFetch(`/api/v1/campaigns/${campaignId}/creatives/${creativeId}`);
 
         if (!res.ok) {
           if (res.status === 404) {
@@ -126,32 +120,17 @@ export default function EditorPage() {
         const creativeData = data.creative;
         setCreative(creativeData);
 
-        // Initialize form fields
-        setHeadline(creativeData.headline || "");
-        setDescription(creativeData.description || "");
-        setCta(creativeData.ctaText || "");
-
-        // Initialize visibility from backend (fallback to true if not provided)
-        setImageVisible(
-          typeof creativeData.imageVisible === "boolean"
-            ? creativeData.imageVisible
-            : true
-        );
-        setHeaderVisible(
-          typeof creativeData.headerVisible === "boolean"
-            ? creativeData.headerVisible
-            : true
-        );
-        setDescVisible(
-          typeof creativeData.descriptionVisible === "boolean"
-            ? creativeData.descriptionVisible
-            : true
-        );
-        setCtaVisible(
-          typeof creativeData.ctaVisible === "boolean"
-            ? creativeData.ctaVisible
-            : Boolean(creativeData.ctaText)
-        );
+        setDraft({
+          headline: creativeData.headline || "",
+          description: creativeData.description || "",
+          cta: creativeData.ctaText || "",
+          fontSize: creativeData.fontSize || 32,
+          brightness: creativeData.brightness,
+          imageVisible: creativeData.imageVisible,
+          headerVisible: creativeData.headerVisible,
+          descVisible: creativeData.descriptionVisible,
+          ctaVisible: creativeData.ctaVisible,
+        });
       } catch (err) {
         console.error("Error fetching creative:", err);
         setError(err.message);
@@ -161,7 +140,7 @@ export default function EditorPage() {
     };
 
     fetchCreative();
-  }, [creativeId, campaignId, router]);
+  }, [creativeId, campaignId, router, setDraft]);
 
   const handleSave = async () => {
     if (!campaignId || !creativeId) return;
@@ -173,17 +152,13 @@ export default function EditorPage() {
     }
 
     setSaving(true);
-    setError(null);
+    setActionError(null);
 
     try {
-      const res = await fetch(
-        `${API_BASE}/api/v1/campaigns/${campaignId}/creatives/${creativeId}`,
+      const res = await apiFetch(
+        `/api/v1/campaigns/${campaignId}/creatives/${creativeId}`,
         {
           method: "PATCH",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${token}`,
-          },
           body: JSON.stringify({
             headline,
             description,
@@ -193,6 +168,8 @@ export default function EditorPage() {
             headerVisible,
             descriptionVisible: descVisible,
             ctaVisible,
+            brightness,
+            fontSize,
           }),
         }
       );
@@ -204,31 +181,8 @@ export default function EditorPage() {
 
       const data = await res.json();
       if (data.creative) {
-        const updated = data.creative;
-        setCreative(updated);
+        setCreative(data.creative);
         setVersion((v) => v + 1);
-
-        // Sync visibility state from backend response
-        setImageVisible(
-          typeof updated.imageVisible === "boolean"
-            ? updated.imageVisible
-            : imageVisible
-        );
-        setHeaderVisible(
-          typeof updated.headerVisible === "boolean"
-            ? updated.headerVisible
-            : headerVisible
-        );
-        setDescVisible(
-          typeof updated.descriptionVisible === "boolean"
-            ? updated.descriptionVisible
-            : descVisible
-        );
-        setCtaVisible(
-          typeof updated.ctaVisible === "boolean"
-            ? updated.ctaVisible
-            : ctaVisible
-        );
 
         // Show "saved" toast briefly
         setShowSavedToast(true);
@@ -237,15 +191,15 @@ export default function EditorPage() {
         }, 2000);
       }
     } catch (err) {
-      console.error("Save creative error:", err);
-      setError(err.message || "Failed to save creative");
+      setActionError(err.message || "Failed to save creative");
     } finally {
       setSaving(false);
     }
   };
 
+  // Long headlines get a smaller size, so the copy leaves room for the image
   const handleFixLayout = () => {
-    setFontSize(28);
+    edit({ fontSize: headline.length > 32 ? 24 : 28 });
   };
 
   if (loading) {
@@ -256,7 +210,7 @@ export default function EditorPage() {
     );
   }
 
-  if (error || !creative) {
+  if (error || !creative || !draft) {
     return (
       <div className="min-h-screen bg-[#0f0d15] flex items-center justify-center">
         <div className="text-center">
@@ -270,7 +224,7 @@ export default function EditorPage() {
   }
 
   const isSearchAd = creative.adType === "google_search";
-  const imageUrl = creative.imageUrl || null;
+  const imageUrl = assetUrl(creative.imageUrl) || null;
 
   // Calculate appropriate width based on aspect ratio
   const getPreviewWidth = () => {
@@ -289,12 +243,16 @@ export default function EditorPage() {
           Changes saved successfully
         </div>
       )}
+      {actionError && !showImageModal && (
+        <Notice className="fixed top-6 right-6 z-50 max-w-sm">{actionError}</Notice>
+      )}
       {/* Left Panel - Preview */}
       <div className="flex-1 flex items-center justify-center p-8 bg-[#0a0812] relative">
         <div className="relative">
           {/* Version History Pill */}
-          <div className="absolute -top-14 left-1/2 -translate-x-1/2">
-            <Pill color="filled">Version {version}</Pill>
+          <div className="absolute -top-14 left-1/2 -translate-x-1/2 flex items-center gap-2">
+            <Pill color="filled" className="whitespace-nowrap">Version {version}</Pill>
+            {creative.isDemo && <DemoBadge>Demo content</DemoBadge>}
           </div>
 
           {/* Phone Preview */}
@@ -316,7 +274,8 @@ export default function EditorPage() {
                   backgroundPosition: "center",
                   backgroundRepeat: "no-repeat",
                   width: "100%",
-                  height: "100%"
+                  height: "100%",
+                  filter: `brightness(${0.5 + brightness / 100})`
                 }}
               />
             )}
@@ -331,7 +290,7 @@ export default function EditorPage() {
               }`}>
               {isSearchAd ? (
                 <div className="space-y-2">
-                  <div className="text-xs text-green-600 font-medium">Ad · example.com</div>
+                  <div className="text-xs text-green-600 font-medium">Ad · {creative.displayUrl || "example.com"}</div>
                   {headerVisible && headline && (
                     <h3 className="text-lg font-medium text-blue-600 hover:underline cursor-pointer">
                       {headline}
@@ -392,10 +351,20 @@ export default function EditorPage() {
         <div className="p-6 border-b border-white/5 flex items-center justify-between">
           <h2 className="text-xl font-serif text-white/90">Edit Creative</h2>
           <div className="flex items-center gap-1">
-            <button className="p-2 rounded-lg hover:bg-white/5 text-white/60 hover:text-white transition-colors">
+            <button
+              onClick={undo}
+              disabled={!canUndo}
+              aria-label="Undo"
+              className="p-2 rounded-lg hover:bg-white/5 text-white/60 hover:text-white transition-colors disabled:opacity-30"
+            >
               <Undo2 className="w-4 h-4" />
             </button>
-            <button className="p-2 rounded-lg hover:bg-white/5 text-white/60 hover:text-white transition-colors">
+            <button
+              onClick={redo}
+              disabled={!canRedo}
+              aria-label="Redo"
+              className="p-2 rounded-lg hover:bg-white/5 text-white/60 hover:text-white transition-colors disabled:opacity-30"
+            >
               <Redo2 className="w-4 h-4" />
             </button>
           </div>
@@ -410,7 +379,7 @@ export default function EditorPage() {
                 defaultOpen
                 showVisibilityToggle
                 isVisible={imageVisible}
-                onVisibilityChange={setImageVisible}
+                onVisibilityChange={(imageVisible) => edit({ imageVisible })}
               >
                 <div className="space-y-4">
                   <Button variant="outline" className="w-full" onClick={openReplaceImageModal}>
@@ -420,8 +389,8 @@ export default function EditorPage() {
                     label="Brightness"
                     min={0}
                     max={100}
-                    value={50}
-                    onChange={() => { }}
+                    value={brightness}
+                    onChange={(e) => edit({ brightness: Number(e.target.value) })}
                   />
                 </div>
               </AccordionItem>
@@ -432,20 +401,20 @@ export default function EditorPage() {
               defaultOpen
               showVisibilityToggle
               isVisible={headerVisible}
-              onVisibilityChange={setHeaderVisible}
+              onVisibilityChange={(headerVisible) => edit({ headerVisible })}
             >
               <div className="space-y-4">
                 <Input
                   label="Headline"
                   value={headline}
-                  onChange={(e) => setHeadline(e.target.value)}
+                  onChange={(e) => edit({ headline: e.target.value })}
                 />
                 <Slider
                   label="Font Size"
                   min={16}
                   max={48}
                   value={fontSize}
-                  onChange={(e) => setFontSize(Number(e.target.value))}
+                  onChange={(e) => edit({ fontSize: Number(e.target.value) })}
                 />
               </div>
             </AccordionItem>
@@ -454,12 +423,13 @@ export default function EditorPage() {
               title="Description"
               showVisibilityToggle
               isVisible={descVisible}
-              onVisibilityChange={setDescVisible}
+              onVisibilityChange={(descVisible) => edit({ descVisible })}
             >
               <div className="space-y-4">
                 <textarea
+                  aria-label="Description text"
                   value={description}
-                  onChange={(e) => setDescription(e.target.value)}
+                  onChange={(e) => edit({ description: e.target.value })}
                   className="w-full py-4 px-5 rounded-2xl bg-[rgba(250,246,241,0.03)] border border-[rgba(250,246,241,0.08)] text-[#faf6f1] text-base placeholder:text-white/35 min-h-24 resize-none transition-all duration-300 focus:outline-none focus:border-[rgba(232,168,124,0.4)]"
                   placeholder="Enter description..."
                 />
@@ -471,13 +441,13 @@ export default function EditorPage() {
               defaultOpen
               showVisibilityToggle
               isVisible={ctaVisible}
-              onVisibilityChange={setCtaVisible}
+              onVisibilityChange={(ctaVisible) => edit({ ctaVisible })}
             >
               <div className="space-y-4">
                 <Input
                   label="Button Text"
                   value={cta}
-                  onChange={(e) => setCta(e.target.value)}
+                  onChange={(e) => edit({ cta: e.target.value })}
                 />
               </div>
             </AccordionItem>
@@ -518,7 +488,7 @@ export default function EditorPage() {
             className="absolute inset-0 bg-black/60 backdrop-blur-sm"
             onClick={replacingImage ? undefined : () => setShowImageModal(false)}
           />
-          <div className="relative bg-[#171520] rounded-3xl max-w-md w-full shadow-2xl border border-white/10">
+          <div role="dialog" aria-label="Regenerate image" className="relative bg-[#171520] rounded-3xl max-w-md w-full shadow-2xl border border-white/10">
             <div className="flex items-center justify-between px-5 py-4 border-b border-white/5">
               <div>
                 <h3 className="text-sm font-medium text-white">Regenerate image</h3>
@@ -539,6 +509,7 @@ export default function EditorPage() {
                 Image prompt (optional)
               </label>
               <textarea
+                aria-label="Image prompt"
                 value={imagePrompt}
                 onChange={(e) => setImagePrompt(e.target.value)}
                 placeholder="Describe how you want this ad image to look..."
@@ -547,6 +518,7 @@ export default function EditorPage() {
               <p className="text-[11px] text-white/45">
                 Leave blank to let your brand DNA and campaign context drive the image automatically.
               </p>
+              {actionError && <Notice>{actionError}</Notice>}
             </div>
             <div className="px-5 py-4 border-t border-white/5 flex items-center justify-between">
               <div className="flex items-center gap-1.5 text-[11px] text-white/50">

@@ -38,10 +38,12 @@ export default function Drawer({
       
       {/* Drawer */}
       <div 
-        className={`fixed z-50 top-0 ${position === "right" ? "right-0" : "left-0"} h-full w-80 bg-[#171520] shadow-[-10px_0_40px_rgba(0,0,0,0.5)] transition-transform duration-300 ease-out ${
+        role="dialog"
+        aria-label={title}
+        className={`fixed z-50 top-0 ${position === "right" ? "right-0" : "left-0"} h-full w-80 bg-[#171520] shadow-[-10px_0_40px_rgba(0,0,0,0.5)] transition-[transform,visibility] duration-300 ease-out ${
           isOpen 
             ? "translate-x-0" 
-            : position === "right" ? "translate-x-full" : "-translate-x-full"
+            : `invisible ${position === "right" ? "translate-x-full" : "-translate-x-full"}`
         } ${className}`}
       >
         {/* Header */}
@@ -51,6 +53,7 @@ export default function Drawer({
           )}
           <button
             onClick={onClose}
+            aria-label="Close"
             className="p-2 rounded-lg hover:bg-white/5 transition-colors text-white/60 hover:text-white"
           >
             <X className="w-5 h-5" />

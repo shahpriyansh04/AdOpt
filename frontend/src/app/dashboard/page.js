@@ -3,9 +3,11 @@
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import Button from "@/components/ui/Button";
+import CampaignCard from "@/components/CampaignCard";
+import DemoBadge from "@/components/ui/DemoBadge";
+import { apiFetch } from "@/lib/api";
+import { compact, percent, sampleMetrics } from "@/lib/sampleMetrics";
 import { Sparkles, Search, Lightbulb, Heart, Megaphone, AlertCircle, ArrowRight, Loader2 } from "lucide-react";
-
-const API_BASE = process.env.NEXT_PUBLIC_API_BASE || "http://localhost:4000";
 
 // Angle labels and colors
 const angleConfig = {
@@ -45,9 +47,12 @@ export default function DashboardPage() {
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState(null);
   const [noBrandDna, setNoBrandDna] = useState(false);
+  const [genericIdeas, setGenericIdeas] = useState(false);
+  const [demoIdeas, setDemoIdeas] = useState(false);
+  const metrics = sampleMetrics(existingCampaigns);
 
   // Check if campaign exists, if not create it, then navigate
-  const handleCampaignClick = async (name, description, angle) => {
+  const handleCampaignClick = async (name, description, angle, isDemo) => {
     const token = localStorage.getItem("authToken");
     if (!token) {
       router.push("/auth/login");
@@ -69,13 +74,9 @@ export default function DashboardPage() {
       }
 
       // Campaign doesn't exist, create a new one
-      const res = await fetch(`${API_BASE}/api/v1/campaigns`, {
+      const res = await apiFetch("/api/v1/campaigns", {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify({ name, description, angle }),
+        body: JSON.stringify({ name, description, angle, isDemo }),
       });
 
       if (!res.ok) {
@@ -106,12 +107,8 @@ export default function DashboardPage() {
       try {
         // Fetch both suggestions and existing campaigns in parallel
         const [suggestionsRes, campaignsRes] = await Promise.all([
-          fetch(`${API_BASE}/api/v1/campaigns/suggestions`, {
-            headers: { Authorization: `Bearer ${token}` },
-          }),
-          fetch(`${API_BASE}/api/v1/campaigns`, {
-            headers: { Authorization: `Bearer ${token}` },
-          }),
+          apiFetch("/api/v1/campaigns/suggestions"),
+          apiFetch("/api/v1/campaigns"),
         ]);
 
         // Handle suggestions
@@ -122,10 +119,14 @@ export default function DashboardPage() {
             setSuggestions(fallbackSuggestions);
           } else if (suggestionsData.suggestions && suggestionsData.suggestions.length > 0) {
             setSuggestions(suggestionsData.suggestions);
+            setDemoIdeas(Boolean(suggestionsData.isDemo));
           } else {
             setSuggestions(fallbackSuggestions);
           }
         } else {
+          const failure = await suggestionsRes.json().catch(() => ({}));
+          setError(failure.error || "Campaign ideas could not be loaded.");
+          setGenericIdeas(true);
           setSuggestions(fallbackSuggestions);
         }
 
@@ -154,7 +155,7 @@ export default function DashboardPage() {
   const handleSuggestionClick = (suggestion) => {
     if (creating) return;
     setSearchQuery(suggestion.title);
-    handleCampaignClick(suggestion.title, suggestion.subtitle, suggestion.angle);
+    handleCampaignClick(suggestion.title, suggestion.subtitle, suggestion.angle, demoIdeas);
   };
 
   const handleCreate = async () => {
@@ -171,12 +172,8 @@ export default function DashboardPage() {
 
     try {
       // First, generate campaign details from user input
-      const generateRes = await fetch(`${API_BASE}/api/v1/campaigns/generate`, {
+      const generateRes = await apiFetch("/api/v1/campaigns/generate", {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
-        },
         body: JSON.stringify({ input: searchQuery.trim() }),
       });
 
@@ -184,14 +181,14 @@ export default function DashboardPage() {
         const errorData = await generateRes.json();
         throw new Error(errorData.error === "no_brand_dna" 
           ? "Please complete onboarding first" 
-          : errorData.message || "Failed to generate campaign");
+          : errorData.message || errorData.error || "Failed to generate campaign");
       }
 
       const generateData = await generateRes.json();
-      const { name, description, angle } = generateData.campaign;
+      const { name, description, angle, isDemo } = generateData.campaign;
 
       // Now create the campaign with generated details
-      await handleCampaignClick(name, description, angle);
+      await handleCampaignClick(name, description, angle, isDemo);
     } catch (err) {
       console.error("Error creating campaign:", err);
       setError(err.message);
@@ -238,6 +235,7 @@ export default function DashboardPage() {
                 <Search className="absolute left-0 w-5 h-5 text-white/30 pointer-events-none" />
                 <input
                   type="text"
+                  aria-label="Campaign idea"
                   value={searchQuery}
                   onChange={(e) => {
                     setSearchQuery(e.target.value);
@@ -307,8 +305,9 @@ export default function DashboardPage() {
         {/* Section Label */}
         <div className="mb-8 opacity-0 animate-fade-in" style={{ animationDelay: "0.2s", animationFillMode: "forwards" }}>
           <span className="text-xs font-medium uppercase tracking-[0.08em] text-white/50">
-            {noBrandDna ? "Popular campaigns" : "Suggested for your brand"}
+            {noBrandDna || genericIdeas ? "Popular campaigns" : "Suggested for your brand"}
           </span>
+          {demoIdeas && <DemoBadge className="ml-2">Demo ideas</DemoBadge>}
         </div>
 
         {/* Suggestion Cards */}
@@ -337,6 +336,9 @@ export default function DashboardPage() {
                   style={{ animationDelay: `${0.3 + index * 0.1}s`, animationFillMode: "forwards" }}
                 >
                   <div
+                    role="button"
+                    tabIndex={0}
+                    onKeyDown={(e) => e.key === "Enter" && handleSuggestionClick(suggestion)}
                     onClick={() => handleSuggestionClick(suggestion)}
                     className={`h-full flex flex-col rounded-2xl bg-[#1c1924] p-6 cursor-pointer group transition-all duration-300 hover:scale-[1.02] border ${config.borderColor} hover:border-opacity-50 ${creating ? "opacity-50 pointer-events-none" : ""}`}
                   >
@@ -390,53 +392,9 @@ export default function DashboardPage() {
               </span>
             </div>
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-16">
-              {existingCampaigns.map((campaign, index) => {
-                const config = angleConfig[campaign.angle] || angleConfig.educate;
-                return (
-                  <div
-                    key={campaign.id}
-                    className="opacity-0 animate-fade-in"
-                    style={{ animationDelay: `${0.7 + index * 0.1}s`, animationFillMode: "forwards" }}
-                  >
-                    <div
-                      onClick={() => router.push(`/dashboard/campaign/${campaign.id}`)}
-                      className={`h-full flex flex-col rounded-2xl bg-[#1c1924] p-6 cursor-pointer group transition-all duration-300 hover:scale-[1.02] border ${config.borderColor} hover:border-opacity-50`}
-                    >
-                      {/* Angle badge */}
-                      <div className="flex items-center gap-2 mb-4">
-                        <div className={`w-8 h-8 rounded-full ${config.bgColor} flex items-center justify-center`}>
-                          {getAngleIcon(campaign.angle)}
-                        </div>
-                        <span className={`text-xs font-medium uppercase tracking-wider ${config.color}`}>
-                          {config.label}
-                        </span>
-                      </div>
-
-                      {/* Title */}
-                      <h3 className="text-lg font-medium text-white mb-2 group-hover:text-[#e8a87c] transition-colors">
-                        {campaign.name}
-                      </h3>
-
-                      {/* Description */}
-                      {campaign.description && (
-                        <p className="text-sm text-white/50 flex-grow mb-4">
-                          {campaign.description}
-                        </p>
-                      )}
-
-                      {/* Campaign info */}
-                      <div className="flex items-center justify-between mt-auto pt-4 border-t border-white/5">
-                        <div className="flex items-center gap-1 text-white/30 group-hover:text-[#e8a87c]/70 transition-colors">
-                          <span className="text-xs">
-                            {campaign.creativeCount || 0} {campaign.creativeCount === 1 ? "creative" : "creatives"}
-                          </span>
-                        </div>
-                        <ArrowRight className="w-4 h-4 text-white/30 group-hover:text-[#e8a87c]/70 transition-colors" />
-                      </div>
-                    </div>
-                  </div>
-                );
-              })}
+              {existingCampaigns.map((campaign) => (
+                <CampaignCard key={campaign.id} campaign={campaign} />
+              ))}
             </div>
           </>
         )}
@@ -455,14 +413,16 @@ export default function DashboardPage() {
             style={{ animationDelay: `${0.7 + existingCampaigns.length * 0.1}s`, animationFillMode: "forwards" }}
           >
             <span className="text-xs font-medium uppercase tracking-[0.08em] text-white/50">Total Reach</span>
-            <p className="text-4xl font-light text-white mt-3">24.5k</p>
+            <DemoBadge className="ml-2">Sample data</DemoBadge>
+            <p className="text-4xl font-light text-white mt-3">{compact(metrics.impressions)}</p>
           </div>
           <div
             className="bg-[#1c1924] rounded-3xl p-6 opacity-0 animate-fade-in"
             style={{ animationDelay: `${0.8 + existingCampaigns.length * 0.1}s`, animationFillMode: "forwards" }}
           >
             <span className="text-xs font-medium uppercase tracking-[0.08em] text-white/50">Conversion Rate</span>
-            <p className="text-4xl font-light bg-gradient-to-r from-[#e8a87c] to-[#f5c9a8] bg-clip-text text-transparent mt-3">4.2%</p>
+            <DemoBadge className="ml-2">Sample data</DemoBadge>
+            <p className="text-4xl font-light bg-gradient-to-r from-[#e8a87c] to-[#f5c9a8] bg-clip-text text-transparent mt-3">{percent(metrics.conversionRate)}</p>
           </div>
         </div>
       </div>

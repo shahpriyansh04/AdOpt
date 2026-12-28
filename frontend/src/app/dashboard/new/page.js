@@ -6,6 +6,8 @@ import Button from "@/components/ui/Button";
 import Input from "@/components/ui/Input";
 import GlassCard from "@/components/ui/GlassCard";
 import LoadingState from "@/components/ui/LoadingState";
+import Notice from "@/components/ui/Notice";
+import { apiJson } from "@/lib/api";
 import { Sparkles } from "lucide-react";
 
 const toneOptions = ["Professional", "Playful", "Bold", "Minimal", "Informative"];
@@ -14,6 +16,7 @@ const optimizeOptions = ["ROAS", "CAC", "Remarketing", "Discovery"];
 export default function NewAdPage() {
   const router = useRouter();
   const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState(null);
   const [form, setForm] = useState({
     productName: "",
     aboutProduct: "",
@@ -32,10 +35,22 @@ export default function NewAdPage() {
   const handleSubmit = async (e) => {
     e.preventDefault();
     setIsLoading(true);
-    
-    setTimeout(() => {
-      router.push("/dashboard/campaign");
-    }, 3000);
+    setError(null);
+
+    const post = (path, body) => apiJson(path, { method: "POST", body: JSON.stringify(body) });
+    try {
+      // The brief shapes the campaign now and is saved for the copy of every creative
+      const { campaign: idea } = await post("/api/v1/campaigns/generate", {
+        input: `${form.productName}: ${form.mainMessage}`,
+        brief: form,
+      });
+      const { campaign } = await post("/api/v1/campaigns", { ...idea, brief: form });
+      // Opens the campaign at the choice of ad format, because each creative costs a credit
+      router.push(`/dashboard/campaign/${campaign.id}?add=1`);
+    } catch (err) {
+      setError(err.message);
+      setIsLoading(false);
+    }
   };
 
   if (isLoading) {
@@ -89,6 +104,7 @@ export default function NewAdPage() {
             <div className="mt-6">
               <label className="block text-xs font-medium uppercase tracking-[0.08em] text-white/50 mb-2">About Product</label>
               <textarea
+                aria-label="About product"
                 value={form.aboutProduct}
                 onChange={updateField("aboutProduct")}
                 placeholder="Briefly describe the product, audience, differentiators..."
@@ -118,6 +134,7 @@ export default function NewAdPage() {
                     <button
                       key={tone}
                       type="button"
+                      aria-pressed={form.tone === tone}
                       onClick={() => setForm(prev => ({ ...prev, tone }))}
                       className={`inline-flex items-center justify-center px-4 py-2 rounded-full text-sm font-medium transition-all ${
                         form.tone === tone 
@@ -139,6 +156,7 @@ export default function NewAdPage() {
                     <button
                       key={opt}
                       type="button"
+                      aria-pressed={form.optimizeFor === opt}
                       onClick={() => setForm(prev => ({ ...prev, optimizeFor: opt }))}
                       className={`inline-flex items-center justify-center px-4 py-2 rounded-full text-sm font-medium transition-all ${
                         form.optimizeFor === opt 
@@ -162,6 +180,9 @@ export default function NewAdPage() {
                 <label className="text-sm text-white/70">Include CTA button?</label>
                 <button
                   type="button"
+                  role="switch"
+                  aria-checked={form.includeCta}
+                  aria-label="Include CTA button"
                   onClick={() => setForm(prev => ({ ...prev, includeCta: !prev.includeCta }))}
                   className={`relative w-12 h-6 rounded-full transition-colors ${
                     form.includeCta ? "bg-[#e8a87c]" : "bg-white/10"
@@ -185,6 +206,8 @@ export default function NewAdPage() {
               )}
             </div>
           </GlassCard>
+
+          {error && <Notice>{error}</Notice>}
 
           {/* Submit */}
           <div className="flex justify-end gap-4">

@@ -1,9 +1,9 @@
 "use client";
 
-import { forwardRef } from "react";
+import { forwardRef, useId } from "react";
 
 const Slider = forwardRef(function Slider({
-  id,
+  id: givenId,
   label,
   min = 0,
   max = 100,
@@ -14,6 +14,8 @@ const Slider = forwardRef(function Slider({
   className = "",
   ...props
 }, ref) {
+  const autoId = useId();
+  const id = givenId || autoId;
   const percentage = ((value - min) / (max - min)) * 100;
 
   return (

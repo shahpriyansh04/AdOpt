@@ -28,6 +28,7 @@ export function AccordionItem({
       <div className="flex items-center justify-between px-4 py-3">
         <button
           onClick={() => setIsOpen(!isOpen)}
+          aria-expanded={isOpen}
           className="flex-1 flex items-center gap-3 text-left text-white/80 hover:text-white transition-colors"
         >
           <ChevronDown 
@@ -42,6 +43,7 @@ export function AccordionItem({
               e.stopPropagation();
               onVisibilityChange?.(!isVisible);
             }}
+            aria-label={`${isVisible ? "Hide" : "Show"} ${title.toLowerCase()}`}
             className="p-2 rounded-lg hover:bg-white/5 transition-colors ml-2"
           >
             {isVisible ? (
@@ -56,7 +58,7 @@ export function AccordionItem({
       {/* Content */}
       <div 
         className={`overflow-hidden transition-all duration-300 ${
-          isOpen ? "max-h-96 opacity-100" : "max-h-0 opacity-0"
+          isOpen ? "max-h-96 opacity-100" : "max-h-0 opacity-0 invisible"
         }`}
       >
         <div className="px-4 pb-4">

@@ -7,8 +7,7 @@ import Button from "@/components/ui/Button";
 import Input from "@/components/ui/Input";
 import GlassCard from "@/components/ui/GlassCard";
 import { useAuth } from "@/contexts/AuthContext";
-
-const API_BASE = process.env.NEXT_PUBLIC_API_BASE || "http://localhost:4000";
+import { API_BASE } from "@/lib/api";
 
 export default function LoginPage() {
   const router = useRouter();

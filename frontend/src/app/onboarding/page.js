@@ -6,12 +6,10 @@ import Button from "@/components/ui/Button";
 import Input from "@/components/ui/Input";
 import LoadingState from "@/components/ui/LoadingState";
 import { useAuth } from "@/contexts/AuthContext";
+import { apiFetch } from "@/lib/api";
 
 // URL validation regex as per spec
-const URL_REGEX = /^https?:\/\/(www\.)?[-a-zA-Z0-9@:%._\+~#=]{1,256}\.[a-zA-Z0-9()]{1,6}\b([-a-zA-Z0-9()@:%_\+.~#?&//=]*)$/;
-
-// API base URL
-const API_BASE = process.env.NEXT_PUBLIC_API_BASE || "http://localhost:4000";
+const URL_REGEX = /^https?:\/\/(www\.)?[-a-zA-Z0-9@:%._\+~#=]{1,256}\.[a-zA-Z0-9()]{1,24}\b([-a-zA-Z0-9()@:%_\+.~#?&//=]*)$/;
 
 /**
  * Normalize URL:
@@ -34,7 +32,7 @@ function normalizeUrl(rawUrl) {
 
 export default function OnboardingPage() {
   const router = useRouter();
-  const { isAuthenticated, isLoading: authLoading, getAuthHeaders, checkUserStatus } = useAuth();
+  const { isAuthenticated, isLoading: authLoading, checkUserStatus } = useAuth();
   const [step, setStep] = useState("checking"); // checking, input, loading
   const [brandUrl, setBrandUrl] = useState("");
   const [error, setError] = useState("");
@@ -56,7 +54,10 @@ export default function OnboardingPage() {
       const status = await checkUserStatus();
       hasCheckedRef.current = true;
 
-      if (status?.has_data) {
+      // ?restart=1 analyses the website again, for example after adding an API key
+      const restart = new URLSearchParams(window.location.search).has("restart");
+
+      if (status?.has_data && !restart) {
         // User already has data, redirect to dashboard
         localStorage.setItem("scrapeJobId", status.job_id);
         router.push("/dashboard");
@@ -72,6 +73,7 @@ export default function OnboardingPage() {
       }
 
       // No data, show input form
+      if (restart) setBrandUrl(status?.url || "");
       setStep("input");
     };
 
@@ -81,9 +83,7 @@ export default function OnboardingPage() {
   // Poll for job status with auth
   const pollStatus = useCallback(async (jid) => {
     try {
-      const res = await fetch(`${API_BASE}/api/v1/onboarding/status/${jid}`, {
-        headers: getAuthHeaders()
-      });
+      const res = await apiFetch(`/api/v1/onboarding/status/${jid}`);
       
       if (res.status === 401) {
         // Token expired, redirect to login
@@ -120,7 +120,7 @@ export default function OnboardingPage() {
     } catch (err) {
       console.error("Polling error:", err);
     }
-  }, [router, getAuthHeaders]);
+  }, [router]);
 
   // Start polling when jobId is set
   useEffect(() => {
@@ -174,12 +174,8 @@ export default function OnboardingPage() {
     
     try {
       // Fire-and-forget POST to initiate scrape with auth
-      const res = await fetch(`${API_BASE}/api/v1/onboarding/initiate`, {
+      const res = await apiFetch("/api/v1/onboarding/initiate", {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          ...getAuthHeaders()
-        },
         body: JSON.stringify({
           client_timestamp: new Date().toISOString(),
           url: normalizedUrl,
@@ -254,6 +250,7 @@ export default function OnboardingPage() {
               <div>
                 <Input
                   id="brandUrl"
+                  aria-label="Website address"
                   placeholder="https://yourbrand.com"
                   value={brandUrl}
                   onChange={(e) => {

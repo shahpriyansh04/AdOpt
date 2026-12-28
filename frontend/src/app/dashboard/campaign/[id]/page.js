@@ -5,6 +5,9 @@ import { useRouter, useParams } from "next/navigation";
 import Button from "@/components/ui/Button";
 import PhoneCard from "@/components/ui/PhoneCard";
 import Pill from "@/components/ui/Pill";
+import DemoBadge from "@/components/ui/DemoBadge";
+import Notice from "@/components/ui/Notice";
+import { apiFetch, assetUrl } from "@/lib/api";
 import {
   ArrowLeft,
   Plus,
@@ -19,8 +22,6 @@ import {
   Monitor,
   X
 } from "lucide-react";
-
-const API_BASE = process.env.NEXT_PUBLIC_API_BASE || "http://localhost:4000";
 
 // Angle configuration
 const angleConfig = {
@@ -68,6 +69,7 @@ export default function CampaignDetailPage() {
   const [showAddCreative, setShowAddCreative] = useState(false);
   const [selectedPlatform, setSelectedPlatform] = useState(null);
   const [generating, setGenerating] = useState(false);
+  const [generateError, setGenerateError] = useState(null);
 
   // Fetch campaign data and credits
   useEffect(() => {
@@ -81,12 +83,8 @@ export default function CampaignDetailPage() {
       try {
         // Fetch campaign and credits in parallel
         const [campaignRes, creditsRes] = await Promise.all([
-          fetch(`${API_BASE}/api/v1/campaigns/${campaignId}`, {
-            headers: { Authorization: `Bearer ${token}` },
-          }),
-          fetch(`${API_BASE}/api/payments/credits`, {
-            headers: { Authorization: `Bearer ${token}` },
-          }),
+          apiFetch(`/api/v1/campaigns/${campaignId}`),
+          apiFetch("/api/payments/credits"),
         ]);
 
         if (!campaignRes.ok) {
@@ -99,6 +97,10 @@ export default function CampaignDetailPage() {
         const campaignData = await campaignRes.json();
         setCampaign(campaignData.campaign);
         setCreatives(campaignData.creatives || []);
+        if (new URLSearchParams(window.location.search).has("add")) {
+          setShowAddCreative(true);
+          window.history.replaceState(null, "", window.location.pathname);
+        }
 
         if (creditsRes.ok) {
           const creditsData = await creditsRes.json();
@@ -126,13 +128,10 @@ export default function CampaignDetailPage() {
     }
 
     setGenerating(true);
+    setGenerateError(null);
     try {
-      const res = await fetch(`${API_BASE}/api/v1/campaigns/${campaignId}/creatives`, {
+      const res = await apiFetch(`/api/v1/campaigns/${campaignId}/creatives`, {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
-        },
         body: JSON.stringify({
           adType,
           imageMode,
@@ -156,8 +155,7 @@ export default function CampaignDetailPage() {
       setShowAddCreative(false);
       setSelectedPlatform(null);
     } catch (err) {
-      console.error("Error generating creative:", err);
-      setError(err.message);
+      setGenerateError(err.message);
     } finally {
       setGenerating(false);
     }
@@ -215,6 +213,7 @@ export default function CampaignDetailPage() {
                     <span className={`text-xs font-medium ${config.color}`}>{config.label}</span>
                   </div>
                 )}
+                {campaign.isDemo && <DemoBadge>Demo idea</DemoBadge>}
               </div>
               {campaign.description && (
                 <p className="text-sm text-white/50 mt-1">{campaign.description}</p>
@@ -297,11 +296,13 @@ export default function CampaignDetailPage() {
           onClose={() => {
             setShowAddCreative(false);
             setSelectedPlatform(null);
+            setGenerateError(null);
           }}
           selectedPlatform={selectedPlatform}
           setSelectedPlatform={setSelectedPlatform}
           onGenerate={handleGenerateCreative}
           generating={generating}
+          error={generateError}
           credits={credits}
         />
       )}
@@ -315,8 +316,11 @@ function CreativeCard({ creative }) {
   const params = useParams();
   const campaignId = params.id;
   const platformLabel = creative.platform === "instagram" ? "Instagram" : "Google";
-  const typeLabel = creative.adType.replace("_", " ").replace(/\b\w/g, (c) => c.toUpperCase());
+  const typeLabel = creative.adType.replaceAll("_", " ").replace(/\b\w/g, (c) => c.toUpperCase());
   const isSearchAd = creative.adType === "google_search";
+  const showImage = Boolean(creative.imageUrl) && creative.imageVisible;
+  const showHeadline = creative.headerVisible && creative.headline;
+  const showDescription = creative.descriptionVisible && creative.description;
 
   const handleClick = () => {
     router.push(`/dashboard/editor/${creative.id}?campaignId=${campaignId}`);
@@ -324,16 +328,23 @@ function CreativeCard({ creative }) {
 
   return (
     <div
+      role="button"
+      tabIndex={0}
+      aria-label={`Edit ${typeLabel}`}
+      onKeyDown={(e) => e.key === "Enter" && handleClick()}
       onClick={handleClick}
       className="rounded-3xl overflow-hidden bg-[#1c1924] shadow-[0_8px_32px_rgba(0,0,0,0.3)] transition-all hover:translate-y-[-8px] hover:shadow-[0_16px_48px_rgba(0,0,0,0.4)] cursor-pointer"
       style={{ aspectRatio: "9/16" }}
     >
       <div className="relative w-full h-full flex flex-col">
         {/* Background Image */}
-        {creative.imageUrl && (
+        {showImage && (
           <div
             className="absolute inset-0 bg-cover bg-center"
-            style={{ backgroundImage: `url(${creative.imageUrl})` }}
+            style={{
+              backgroundImage: `url(${assetUrl(creative.imageUrl)})`,
+              filter: `brightness(${0.5 + creative.brightness / 100})`,
+            }}
           />
         )}
 
@@ -343,10 +354,11 @@ function CreativeCard({ creative }) {
             } text-white backdrop-blur-sm`}>
             {typeLabel}
           </div>
+          {creative.isDemo && <DemoBadge className="mt-1.5" />}
         </div>
 
         {/* Content Preview */}
-        <div className={`flex-1 flex flex-col justify-end p-4 ${creative.imageUrl
+        <div className={`relative flex-1 flex flex-col justify-end p-4 ${showImage
             ? "bg-gradient-to-t from-black/90 via-black/50 to-transparent"
             : isSearchAd
               ? "bg-white"
@@ -355,23 +367,23 @@ function CreativeCard({ creative }) {
           {/* Google Search Ad specific styling */}
           {isSearchAd ? (
             <div className="space-y-2">
-              <div className="text-xs text-green-600 font-medium">Ad · example.com</div>
-              {creative.headline && (
+              <div className="text-xs text-green-600 font-medium">Ad · {creative.displayUrl || "example.com"}</div>
+              {showHeadline && (
                 <h3 className="text-lg font-medium text-blue-600 hover:underline cursor-pointer">
                   {creative.headline}
                 </h3>
               )}
-              {creative.extraHeadlines && creative.extraHeadlines.length > 0 && (
+              {showHeadline && creative.extraHeadlines && creative.extraHeadlines.length > 0 && (
                 creative.extraHeadlines.map((h, i) => (
                   <p key={i} className="text-base text-blue-600">{h}</p>
                 ))
               )}
-              {creative.description && (
+              {showDescription && (
                 <p className="text-sm text-gray-600 mt-2">
                   {creative.description}
                 </p>
               )}
-              {creative.extraDescriptions && creative.extraDescriptions.length > 0 && (
+              {showDescription && creative.extraDescriptions && creative.extraDescriptions.length > 0 && (
                 creative.extraDescriptions.map((d, i) => (
                   <p key={i} className="text-sm text-gray-600">{d}</p>
                 ))
@@ -379,17 +391,17 @@ function CreativeCard({ creative }) {
             </div>
           ) : (
             <>
-              {creative.headline && (
+              {showHeadline && (
                 <h3 className="text-lg font-semibold text-white mb-2 line-clamp-2 drop-shadow-lg">
                   {creative.headline}
                 </h3>
               )}
-              {creative.description && (
+              {showDescription && (
                 <p className="text-sm text-white/90 line-clamp-3 mb-3 drop-shadow-md">
                   {creative.description}
                 </p>
               )}
-              {creative.ctaText && (
+              {creative.ctaVisible && creative.ctaText && (
                 <div className="inline-flex">
                   <span className="px-4 py-2 bg-[#e8a87c] text-black text-sm font-medium rounded-full shadow-lg">
                     {creative.ctaText}
@@ -411,6 +423,7 @@ function AddCreativeModal({
   setSelectedPlatform,
   onGenerate,
   generating,
+  error,
   credits
 }) {
   const [selectedAdType, setSelectedAdType] = useState(null);
@@ -438,7 +451,7 @@ function AddCreativeModal({
 
       {/* Modal */}
       <div className="fixed inset-0 z-50 flex items-center justify-center p-6">
-        <div className="bg-[#171520] rounded-3xl max-w-2xl w-full max-h-[80vh] overflow-hidden shadow-2xl animate-scale-in">
+        <div role="dialog" aria-label="Add creative" className="bg-[#171520] rounded-3xl max-w-2xl w-full max-h-[80vh] overflow-hidden shadow-2xl animate-scale-in">
           {/* Generating Overlay */}
           {generating && (
             <div className="absolute inset-0 z-10 bg-[#171520]/95 flex flex-col items-center justify-center">
@@ -464,6 +477,7 @@ function AddCreativeModal({
             <button
               onClick={onClose}
               disabled={generating}
+              aria-label="Close"
               className="p-2 rounded-lg hover:bg-white/5 transition-colors text-white/60 hover:text-white disabled:opacity-50 disabled:cursor-not-allowed"
             >
               <X className="w-5 h-5" />
@@ -477,7 +491,7 @@ function AddCreativeModal({
               <div
                 className={`absolute inset-0 transition-all duration-300 ease-out ${
                   selectedPlatform
-                    ? "opacity-0 -translate-y-1 pointer-events-none"
+                    ? "opacity-0 -translate-y-1 pointer-events-none invisible"
                     : "opacity-100 translate-y-0 pointer-events-auto"
                 }`}
               >
@@ -517,7 +531,7 @@ function AddCreativeModal({
                 className={`absolute inset-0 transition-all duration-300 ease-out ${
                   selectedPlatform
                     ? "opacity-100 translate-y-0 pointer-events-auto"
-                    : "opacity-0 translate-y-1 pointer-events-none"
+                    : "opacity-0 translate-y-1 pointer-events-none invisible"
                 }`}
               >
                 {selectedPlatform && (
@@ -538,7 +552,7 @@ function AddCreativeModal({
                       <div
                         className={`absolute inset-0 space-y-3 transition-all duration-250 ease-out ${
                           selectedAdType
-                            ? "opacity-0 -translate-y-1 pointer-events-none"
+                            ? "opacity-0 -translate-y-1 pointer-events-none invisible"
                             : "opacity-100 translate-y-0 pointer-events-auto"
                         }`}
                       >
@@ -562,7 +576,7 @@ function AddCreativeModal({
                                 className="w-full rounded-2xl border border-white/5 bg-[#151221] hover:bg-[#1b1727] hover:border-[#e8a87c]/40 transition-all duration-200 flex items-center justify-between px-4 py-3 disabled:opacity-50 disabled:cursor-not-allowed"
                               >
                                 <div className="flex items-center gap-3">
-                                  <div className="w-10 h-10 rounded-xl bg:white/5 flex items-center justify-center">
+                                  <div className="w-10 h-10 rounded-xl bg-white/5 flex items-center justify-center">
                                     {adType.aspectRatio ? (
                                       <ImageIcon className="w-5 h-5 text-white/60" />
                                     ) : (
@@ -575,7 +589,7 @@ function AddCreativeModal({
                                         {adType.label}
                                       </h4>
                                       {adType.aspectRatio && (
-                                        <span className="inline-flex items-center rounded-full border border-white/10 px-2 py-[3px] text-[11px] text:white/60">
+                                        <span className="inline-flex items-center rounded-full border border-white/10 px-2 py-[3px] text-[11px] text-white/60">
                                           {adType.aspectRatio}
                                         </span>
                                       )}
@@ -600,7 +614,7 @@ function AddCreativeModal({
                         className={`absolute inset-0 space-y-4 transition-all duration-250 ease-out ${
                           selectedAdType
                             ? "opacity-100 translate-y-0 pointer-events-auto"
-                            : "opacity-0 translate-y-1 pointer-events-none"
+                            : "opacity-0 translate-y-1 pointer-events-none invisible"
                         }`}
                       >
                         <div className="flex items-center justify-between">
@@ -694,6 +708,7 @@ function AddCreativeModal({
                                     Image prompt
                                   </label>
                                   <textarea
+                                    aria-label="Image prompt"
                                     value={imagePrompt}
                                     onChange={(e) => setImagePrompt(e.target.value)}
                                     placeholder="e.g. Close-up of the product on a soft gradient background with warm cinematic lighting..."
@@ -707,6 +722,7 @@ function AddCreativeModal({
                                   </label>
                                   <div className="relative">
                                     <select
+                                      aria-label="Vibe"
                                       value={imageVibe}
                                       onChange={(e) => setImageVibe(e.target.value)}
                                       className="w-full appearance-none py-2.5 px-3 pr-8 rounded-2xl bg-[rgba(6,5,15,0.9)] border border-[rgba(250,246,241,0.09)] text-[#faf6f1] text-xs transition-all duration-300 focus:outline-none focus:border-[rgba(232,168,124,0.55)] focus:shadow-[0_0_0_1px_rgba(232,168,124,0.25)]"
@@ -736,39 +752,41 @@ function AddCreativeModal({
                                 </div>
                               </div>
                             )}
-
-                            {/* Credits warning */}
-                            {credits < 1 && (
-                              <div className="mt-3 p-3 rounded-xl bg-red-500/10 border border-red-500/20">
-                                <p className="text-red-400 text-xs">
-                                  You don't have enough credits. Purchase more to continue.
-                                </p>
-                              </div>
-                            )}
-
-                            {/* Generate button */}
-                            <div className="flex justify-end pt-3 mt-1 border-t border-white/5/40">
-                              <button
-                                type="button"
-                                onClick={handleGenerateClick}
-                                disabled={!selectedAdType || generating || credits < 1}
-                                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-full bg-[#e8a87c] text-black text-sm font-medium shadow-lg disabled:opacity-60 disabled:cursor-not-allowed"
-                              >
-                                {generating ? (
-                                  <>
-                                    <Loader2 className="w-4 h-4 animate-spin" />
-                                    <span>Generating...</span>
-                                  </>
-                                ) : (
-                                  <>
-                                    <Plus className="w-4 h-4" />
-                                    <span>Generate creative</span>
-                                  </>
-                                )}
-                              </button>
-                            </div>
                           </div>
                         )}
+
+                        {error && <Notice>{error}</Notice>}
+
+                        {/* Credits warning */}
+                        {credits < 1 && (
+                          <div className="mt-3 p-3 rounded-xl bg-red-500/10 border border-red-500/20">
+                            <p className="text-red-400 text-xs">
+                              You don't have enough credits. Purchase more to continue.
+                            </p>
+                          </div>
+                        )}
+
+                        {/* Generate button */}
+                        <div className="flex justify-end pt-3 mt-1 border-t border-white/5">
+                          <button
+                            type="button"
+                            onClick={handleGenerateClick}
+                            disabled={!selectedAdType || generating || credits < 1}
+                            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-full bg-[#e8a87c] text-black text-sm font-medium shadow-lg disabled:opacity-60 disabled:cursor-not-allowed"
+                          >
+                            {generating ? (
+                              <>
+                                <Loader2 className="w-4 h-4 animate-spin" />
+                                <span>Generating...</span>
+                              </>
+                            ) : (
+                              <>
+                                <Plus className="w-4 h-4" />
+                                <span>Generate creative</span>
+                              </>
+                            )}
+                          </button>
+                        </div>
                       </div>
                     </div>
                   </div>

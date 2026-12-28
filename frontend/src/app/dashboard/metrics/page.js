@@ -1,25 +1,33 @@
 "use client";
 
-import Pill from "@/components/ui/Pill";
+import { useState, useEffect } from "react";
 import { TrendingUp, TrendingDown, Minus } from "lucide-react";
-
-const metrics = [
-  { label: "Total Impressions", value: "1.2M", change: "+12.5%", trend: "up" },
-  { label: "Click-through Rate", value: "4.2%", change: "+0.8%", trend: "up" },
-  { label: "Conversions", value: "8,432", change: "-2.1%", trend: "down" },
-  { label: "Cost per Click", value: "$0.42", change: "0%", trend: "neutral" },
-  { label: "Return on Ad Spend", value: "3.8x", change: "+0.4x", trend: "up" },
-  { label: "Total Spend", value: "$12,450", change: "+5.2%", trend: "up" },
-];
-
-const campaigns = [
-  { name: "Summer Sale 2024", status: "Active", impressions: "450K", ctr: "5.2%", spend: "$4,200" },
-  { name: "Brand Awareness Q1", status: "Paused", impressions: "320K", ctr: "3.1%", spend: "$3,800" },
-  { name: "Product Launch", status: "Active", impressions: "280K", ctr: "4.8%", spend: "$2,900" },
-  { name: "Holiday Special", status: "Completed", impressions: "150K", ctr: "3.9%", spend: "$1,550" },
-];
+import Pill from "@/components/ui/Pill";
+import DemoBadge from "@/components/ui/DemoBadge";
+import Notice from "@/components/ui/Notice";
+import { apiJson } from "@/lib/api";
+import { compact, money, percent, sampleMetrics, withExamples } from "@/lib/sampleMetrics";
 
 export default function MetricsPage() {
+  const [campaigns, setCampaigns] = useState(null);
+  const [error, setError] = useState(null);
+
+  useEffect(() => {
+    apiJson("/api/v1/campaigns")
+      .then((data) => setCampaigns(data.campaigns))
+      .catch((err) => setError(err.message));
+  }, []);
+
+  const totals = sampleMetrics(campaigns ? withExamples(campaigns) : []);
+  const metrics = [
+    { label: "Total Impressions", value: compact(totals.impressions), change: "+12.5%", trend: "up" },
+    { label: "Click-through Rate", value: percent(totals.ctr), change: "+0.8%", trend: "up" },
+    { label: "Conversions", value: totals.conversions.toLocaleString("en-US"), change: "-2.1%", trend: "down" },
+    { label: "Cost per Click", value: money(totals.cpc, 2), change: "0%", trend: "neutral" },
+    { label: "Return on Ad Spend", value: `${totals.roas.toFixed(1)}x`, change: "+0.4x", trend: "up" },
+    { label: "Total Spend", value: money(totals.spend), change: "+5.2%", trend: "up" },
+  ];
+
   return (
     <div className="min-h-screen bg-[#0f0d15] py-12 px-6">
       <div className="max-w-6xl mx-auto">
@@ -27,6 +35,11 @@ export default function MetricsPage() {
         <div className="mb-10">
           <h1 className="text-3xl font-serif text-[#faf6f1] mb-2">Performance Metrics</h1>
           <p className="text-sm text-white/50">Track your campaign performance across all channels.</p>
+          <p className="mt-4 text-xs text-white/50">
+            <DemoBadge className="mr-2">Sample data</DemoBadge>
+            No ad account is connected. These numbers show what results for your campaigns could look like here.
+          </p>
+          {error && <Notice className="mt-4">{error}</Notice>}
         </div>
 
         {/* Metrics Grid */}
@@ -75,9 +88,9 @@ export default function MetricsPage() {
                 </tr>
               </thead>
               <tbody>
-                {campaigns.map((campaign) => (
+                {totals.rows.map((campaign) => (
                   <tr 
-                    key={campaign.name} 
+                    key={campaign.id} 
                     className="border-b border-white/5 hover:bg-white/5 transition-colors"
                   >
                     <td className="py-4 pr-4 text-white font-medium">{campaign.name}</td>
@@ -89,9 +102,9 @@ export default function MetricsPage() {
                         {campaign.status}
                       </Pill>
                     </td>
-                    <td className="py-4 px-4 text-right text-white/70">{campaign.impressions}</td>
-                    <td className="py-4 px-4 text-right text-white/70">{campaign.ctr}</td>
-                    <td className="py-4 pl-4 text-right text-white">{campaign.spend}</td>
+                    <td className="py-4 px-4 text-right text-white/70">{compact(campaign.impressions)}</td>
+                    <td className="py-4 px-4 text-right text-white/70">{percent(campaign.impressions ? campaign.clicks / campaign.impressions : 0)}</td>
+                    <td className="py-4 pl-4 text-right text-white">{money(campaign.spend)}</td>
                   </tr>
                 ))}
               </tbody>

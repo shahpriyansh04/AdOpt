@@ -1,15 +1,26 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { Suspense, useState, useEffect, useCallback } from "react";
 import { useSearchParams } from "next/navigation";
 import { useAuth } from "@/contexts/AuthContext";
 import GlassCard from "@/components/ui/GlassCard";
 import Button from "@/components/ui/Button";
+import Modal from "@/components/ui/Modal";
+import DemoBadge from "@/components/ui/DemoBadge";
+import Notice from "@/components/ui/Notice";
+import { apiFetch, apiJson } from "@/lib/api";
 import { Coins, Sparkles, Check, ArrowRight, History, Zap } from "lucide-react";
 
-const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000";
-
+// useSearchParams needs a Suspense boundary to build
 export default function CreditsPage() {
+  return (
+    <Suspense>
+      <Credits />
+    </Suspense>
+  );
+}
+
+function Credits() {
   const { token } = useAuth();
   const searchParams = useSearchParams();
   const [credits, setCredits] = useState(0);
@@ -17,32 +28,15 @@ export default function CreditsPage() {
   const [packages, setPackages] = useState([]);
   const [loading, setLoading] = useState(true);
   const [checkoutLoading, setCheckoutLoading] = useState(null);
-  const [showSuccess, setShowSuccess] = useState(false);
+  const [success, setSuccess] = useState(null);
+  const [mode, setMode] = useState(null);
+  const [error, setError] = useState(null);
+  const [demoPackage, setDemoPackage] = useState(null);
 
-  // Check for success redirect from Dodo checkout
-  useEffect(() => {
-    if (searchParams.get("success") === "true") {
-      setShowSuccess(true);
-      // Refresh credits after successful payment
-      fetchCredits();
-      // Hide success message after 5 seconds
-      const timer = setTimeout(() => setShowSuccess(false), 5000);
-      return () => clearTimeout(timer);
-    }
-  }, [searchParams]);
-
-  // Fetch user credits and packages
-  useEffect(() => {
-    fetchCredits();
-    fetchPackages();
-  }, [token]);
-
-  const fetchCredits = async () => {
+  const fetchCredits = useCallback(async () => {
     if (!token) return;
     try {
-      const res = await fetch(`${API_BASE}/api/payments/credits`, {
-        headers: { Authorization: `Bearer ${token}` },
-      });
+      const res = await apiFetch("/api/payments/credits");
       if (res.ok) {
         const data = await res.json();
         setCredits(data.credits);
@@ -53,46 +47,76 @@ export default function CreditsPage() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [token]);
 
-  const fetchPackages = async () => {
+  const fetchPackages = useCallback(async () => {
     try {
-      const res = await fetch(`${API_BASE}/api/payments/packages`);
-      if (res.ok) {
-        const data = await res.json();
-        setPackages(data.packages || []);
-      }
+      const data = await apiJson("/api/payments/packages");
+      setPackages(data.packages || []);
+      setMode(data.mode);
     } catch (error) {
-      console.error("Failed to fetch packages:", error);
+      setError(error.message);
+    }
+  }, []);
+
+  // Fetch user credits and packages
+  useEffect(() => {
+    fetchCredits();
+    fetchPackages();
+  }, [fetchCredits, fetchPackages]);
+
+  // Back from the Dodo checkout. Credits arrive by webhook, so look again a few times.
+  const returned = searchParams.get("success") === "true";
+  const paymentStatus = searchParams.get("status");
+  useEffect(() => {
+    if (!returned) return;
+    if (paymentStatus && paymentStatus !== "succeeded") {
+      setError("The payment was not completed. No credits were added.");
+      return;
+    }
+    setSuccess("Your credits have been added to your account.");
+    const timers = [2000, 5000, 10000].map((ms) => setTimeout(fetchCredits, ms));
+    timers.push(setTimeout(() => setSuccess(null), 12000));
+    return () => timers.forEach(clearTimeout);
+  }, [returned, paymentStatus, fetchCredits]);
+
+  const finishDemoCheckout = async () => {
+    setCheckoutLoading(demoPackage.id);
+    setError(null);
+    try {
+      await apiJson("/api/payments/demo-checkout", {
+        method: "POST",
+        body: JSON.stringify({ productId: demoPackage.id }),
+      });
+      setSuccess(`Demo purchase: ${demoPackage.credits} credits were added. No money was charged.`);
+      setTimeout(() => setSuccess(null), 8000);
+      fetchCredits();
+    } catch (error) {
+      setError(error.message);
+    } finally {
+      setCheckoutLoading(null);
+      setDemoPackage(null);
     }
   };
 
   const handleBuyCredits = async (productId) => {
     if (!token) return;
+    setError(null);
+    if (mode === "demo") {
+      setDemoPackage(packages.find((p) => p.id === productId));
+      return;
+    }
     setCheckoutLoading(productId);
-    
+
     try {
-      const res = await fetch(`${API_BASE}/api/payments/checkout`, {
+      const data = await apiJson("/api/payments/checkout", {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
-        },
         body: JSON.stringify({ productId }),
       });
-      
-      if (res.ok) {
-        const data = await res.json();
-        // Redirect to Dodo checkout
-        window.location.href = data.checkoutUrl;
-      } else {
-        const error = await res.json();
-        console.error("Checkout error:", error);
-        alert("Failed to start checkout. Please try again.");
-      }
+      // Redirect to Dodo checkout
+      window.location.href = data.checkoutUrl;
     } catch (error) {
-      console.error("Checkout error:", error);
-      alert("Failed to start checkout. Please try again.");
+      setError(error.message);
     } finally {
       setCheckoutLoading(null);
     }
@@ -115,18 +139,13 @@ export default function CreditsPage() {
   return (
     <div className="min-h-screen bg-[#0f0d15]">
       <div className="max-w-5xl mx-auto px-6 py-12">
-        {/* Success Banner */}
-        {showSuccess && (
-          <div className="mb-8 p-4 rounded-2xl bg-gradient-to-r from-green-500/20 to-emerald-500/20 border border-green-500/30 flex items-center gap-3 animate-fade-in">
-            <div className="w-10 h-10 rounded-full bg-green-500/20 flex items-center justify-center">
-              <Check className="w-5 h-5 text-green-400" />
-            </div>
-            <div>
-              <p className="text-green-400 font-medium">Payment successful!</p>
-              <p className="text-green-400/70 text-sm">Your credits have been added to your account.</p>
-            </div>
-          </div>
+        {success && (
+          <Notice tone="success" className="mb-8">
+            <strong className="block font-medium">Payment successful!</strong>
+            {success}
+          </Notice>
         )}
+        {error && <Notice className="mb-8">{error}</Notice>}
 
         {/* Header */}
         <div className="mb-12">
@@ -160,7 +179,11 @@ export default function CreditsPage() {
           <h2 className="text-lg font-medium text-white mb-6 flex items-center gap-2">
             <Zap className="w-5 h-5 text-[#e8a87c]" />
             Buy Credits
+            {mode === "demo" && <DemoBadge>Demo payments, no charge</DemoBadge>}
           </h2>
+          {mode === "off" && (
+            <p className="text-white/50 text-sm">Buying credits is not available on this server yet.</p>
+          )}
           
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
             {packages.map((pkg) => (
@@ -187,7 +210,7 @@ export default function CreditsPage() {
                   <span className="text-3xl font-light text-white">{pkg.priceDisplay}</span>
                   {pkg.credits > 0 && pkg.price > 0 && (
                     <span className="text-white/40 text-sm ml-2">
-                      ({(pkg.price / 100 / pkg.credits).toFixed(1)}/credit)
+                      ({(pkg.price / 100 / pkg.credits).toFixed(2)}/credit)
                     </span>
                   )}
                 </div>
@@ -272,6 +295,23 @@ export default function CreditsPage() {
           </GlassCard>
         </div>
       </div>
+
+      {/* Demo checkout */}
+      <Modal isOpen={Boolean(demoPackage)} onClose={() => setDemoPackage(null)} title="Demo checkout">
+        {demoPackage && (
+          <>
+            <p className="text-white/60 text-sm mb-6">
+              Payments are simulated here. No card is needed and nothing is charged.
+            </p>
+            <p className="text-white mb-6">
+              {demoPackage.name}, {demoPackage.credits} credits: {demoPackage.priceDisplay}
+            </p>
+            <Button className="w-full" onClick={finishDemoCheckout} disabled={Boolean(checkoutLoading)}>
+              {checkoutLoading ? "Adding credits..." : "Complete demo purchase"}
+            </Button>
+          </>
+        )}
+      </Modal>
     </div>
   );
 }
