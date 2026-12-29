@@ -1,104 +1,106 @@
 "use client";
 
-import Pill from "@/components/ui/Pill";
+import { useState, useEffect } from "react";
 import { TrendingUp, TrendingDown, Minus } from "lucide-react";
+import DemoBadge from "@/components/ui/DemoBadge";
+import Notice from "@/components/ui/Notice";
+import { Band, PageHeader } from "@/components/ui/Page";
+import Tag from "@/components/ui/Tag";
+import { apiJson } from "@/lib/api";
+import { compact, money, percent, sampleMetrics, withExamples } from "@/lib/sampleMetrics";
 
-const metrics = [
-  { label: "Total Impressions", value: "1.2M", change: "+12.5%", trend: "up" },
-  { label: "Click-through Rate", value: "4.2%", change: "+0.8%", trend: "up" },
-  { label: "Conversions", value: "8,432", change: "-2.1%", trend: "down" },
-  { label: "Cost per Click", value: "$0.42", change: "0%", trend: "neutral" },
-  { label: "Return on Ad Spend", value: "3.8x", change: "+0.4x", trend: "up" },
-  { label: "Total Spend", value: "$12,450", change: "+5.2%", trend: "up" },
-];
-
-const campaigns = [
-  { name: "Summer Sale 2024", status: "Active", impressions: "450K", ctr: "5.2%", spend: "$4,200" },
-  { name: "Brand Awareness Q1", status: "Paused", impressions: "320K", ctr: "3.1%", spend: "$3,800" },
-  { name: "Product Launch", status: "Active", impressions: "280K", ctr: "4.8%", spend: "$2,900" },
-  { name: "Holiday Special", status: "Completed", impressions: "150K", ctr: "3.9%", spend: "$1,550" },
-];
+const TRENDS = {
+  up: { icon: TrendingUp, color: "text-ink" },
+  down: { icon: TrendingDown, color: "text-danger" },
+  neutral: { icon: Minus, color: "text-ink-soft" },
+};
 
 export default function MetricsPage() {
+  const [campaigns, setCampaigns] = useState(null);
+  const [error, setError] = useState(null);
+
+  useEffect(() => {
+    apiJson("/api/v1/campaigns")
+      .then((data) => setCampaigns(data.campaigns))
+      .catch((err) => setError(err.message));
+  }, []);
+
+  const totals = sampleMetrics(campaigns ? withExamples(campaigns) : []);
+  const metrics = [
+    { label: "Total Impressions", value: compact(totals.impressions), change: "+12.5%", trend: "up" },
+    { label: "Click-through Rate", value: percent(totals.ctr), change: "+0.8%", trend: "up" },
+    { label: "Conversions", value: totals.conversions.toLocaleString("en-US"), change: "-2.1%", trend: "down" },
+    { label: "Cost per Click", value: money(totals.cpc, 2), change: "0%", trend: "neutral" },
+    { label: "Return on Ad Spend", value: `${totals.roas.toFixed(1)}x`, change: "+0.4x", trend: "up" },
+    { label: "Total Spend", value: money(totals.spend), change: "+5.2%", trend: "up" },
+  ];
+
   return (
-    <div className="min-h-screen bg-[#0f0d15] py-12 px-6">
-      <div className="max-w-6xl mx-auto">
-        {/* Header */}
-        <div className="mb-10">
-          <h1 className="text-3xl font-serif text-[#faf6f1] mb-2">Performance Metrics</h1>
-          <p className="text-sm text-white/50">Track your campaign performance across all channels.</p>
-        </div>
+    <div className="pb-16">
+      <PageHeader title="Performance Metrics" description="Track your campaign performance across all channels." />
+      <Band className="gap-x-4">
+        <DemoBadge>Sample data</DemoBadge>
+        <p className="flex-1 basis-72">No ad account is connected. These numbers show what results for your campaigns could look like here.</p>
+      </Band>
+      {error && <Notice className="mx-5 md:mx-12 mt-8">{error}</Notice>}
 
-        {/* Metrics Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 mb-10">
-          {metrics.map((metric, index) => (
-            <div 
-              key={metric.label}
-              className="bg-[#1c1924] rounded-3xl p-6 opacity-0 animate-fade-in"
-              style={{ animationDelay: `${0.1 * index}s`, animationFillMode: "forwards" }}
-            >
-              <div className="flex flex-col h-full">
-                <span className="text-xs font-medium uppercase tracking-[0.08em] text-white/50 mb-3">{metric.label}</span>
-                <div className="flex items-end justify-between mt-auto">
-                  <span className="text-3xl font-light text-white">{metric.value}</span>
-                  <div className={`flex items-center gap-1.5 text-sm ${
-                    metric.trend === "up" ? "text-[#e8a87c]" : 
-                    metric.trend === "down" ? "text-red-400" : "text-white/50"
-                  }`}>
-                    {metric.trend === "up" && <TrendingUp className="w-4 h-4" />}
-                    {metric.trend === "down" && <TrendingDown className="w-4 h-4" />}
-                    {metric.trend === "neutral" && <Minus className="w-4 h-4" />}
-                    <span>{metric.change}</span>
-                  </div>
-                </div>
-              </div>
+      {/* Metrics Grid: the gaps draw the lines */}
+      <dl className="mx-5 md:mx-12 grid grid-cols-2 lg:grid-cols-3 gap-px bg-line border-b border-line">
+        {metrics.map((metric) => {
+          const trend = TRENDS[metric.trend];
+          return (
+            <div key={metric.label} className="py-6 md:py-8 pr-3 odd:pl-0 even:pl-4 lg:odd:pl-7 lg:even:pl-7 lg:nth-[3n+1]:pl-0 bg-surface">
+              <dt className="text-sm text-ink-soft">{metric.label}</dt>
+              <dd className="mt-1.5 flex flex-wrap items-baseline gap-x-4 gap-y-1">
+                <span className="text-[28px] md:text-[38px] leading-tight font-medium tracking-[-0.03em]">{metric.value}</span>
+                <span className={`flex items-center gap-1.5 text-sm font-medium ${trend.color}`}>
+                  <trend.icon className="w-4 h-4" strokeWidth={1.6} />
+                  {metric.change}
+                </span>
+              </dd>
             </div>
-          ))}
-        </div>
+          );
+        })}
+      </dl>
 
-        {/* Campaigns Table */}
-        <div 
-          className="bg-[#1c1924] rounded-3xl p-6 opacity-0 animate-fade-in"
-          style={{ animationDelay: "0.6s", animationFillMode: "forwards" }}
-        >
-          <h2 className="text-lg font-medium text-white mb-6">Campaign Performance</h2>
-          
-          <div className="overflow-x-auto">
-            <table className="w-full">
-              <thead>
-                <tr className="border-b border-white/10">
-                  <th className="text-left text-xs font-medium uppercase tracking-[0.08em] text-white/50 py-3 pr-4">Campaign</th>
-                  <th className="text-left text-xs font-medium uppercase tracking-[0.08em] text-white/50 py-3 px-4">Status</th>
-                  <th className="text-right text-xs font-medium uppercase tracking-[0.08em] text-white/50 py-3 px-4">Impressions</th>
-                  <th className="text-right text-xs font-medium uppercase tracking-[0.08em] text-white/50 py-3 px-4">CTR</th>
-                  <th className="text-right text-xs font-medium uppercase tracking-[0.08em] text-white/50 py-3 pl-4">Spend</th>
-                </tr>
-              </thead>
-              <tbody>
-                {campaigns.map((campaign) => (
-                  <tr 
-                    key={campaign.name} 
-                    className="border-b border-white/5 hover:bg-white/5 transition-colors"
-                  >
-                    <td className="py-4 pr-4 text-white font-medium">{campaign.name}</td>
-                    <td className="py-4 px-4">
-                      <Pill color={
-                        campaign.status === "Active" ? "amber" : 
-                        campaign.status === "Paused" ? "lavender" : "filled"
-                      }>
-                        {campaign.status}
-                      </Pill>
-                    </td>
-                    <td className="py-4 px-4 text-right text-white/70">{campaign.impressions}</td>
-                    <td className="py-4 px-4 text-right text-white/70">{campaign.ctr}</td>
-                    <td className="py-4 pl-4 text-right text-white">{campaign.spend}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      </div>
+      {/* Campaigns Table, two lines per campaign on phones */}
+      <section className="mt-12 md:mt-16 px-5 md:px-12">
+        <h2 className="mb-4 text-xl font-medium">Campaign Performance</h2>
+        <table className="w-full text-[15px] max-md:block">
+          <thead className="max-md:hidden">
+            <tr className="border-b border-line-strong text-sm text-ink-soft">
+              <th className="py-3 pr-4 text-left font-medium">Campaign</th>
+              <th className="py-3 px-4 text-left font-medium">Status</th>
+              <th className="py-3 px-4 text-right font-medium">Impressions</th>
+              <th className="py-3 px-4 text-right font-medium">CTR</th>
+              <th className="py-3 pl-4 text-right font-medium">Spend</th>
+            </tr>
+          </thead>
+          <tbody className="max-md:block max-md:border-t max-md:border-line-strong">
+            {totals.rows.map((campaign) => (
+              <tr key={campaign.id} className="border-b border-line max-md:py-4 max-md:grid max-md:grid-cols-3 max-md:gap-y-3">
+                <td className="py-4 max-md:py-0 pr-4 font-medium max-md:col-span-2">{campaign.name}</td>
+                <td className="py-4 max-md:py-0 md:px-4 max-md:text-right">
+                  <Tag strong={campaign.status === "Active"}>{campaign.status}</Tag>
+                </td>
+                <Figure label="Impressions">{compact(campaign.impressions)}</Figure>
+                <Figure label="CTR">{percent(campaign.impressions ? campaign.clicks / campaign.impressions : 0)}</Figure>
+                <Figure label="Spend" last>{money(campaign.spend)}</Figure>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </section>
     </div>
+  );
+}
+
+/** A number in the table. On phones it carries its own column name. */
+function Figure({ label, last = false, children }) {
+  return (
+    <td className={`py-4 md:text-right max-md:py-0 ${last ? "md:pl-4 max-md:text-right" : "md:px-4"}`}>
+      <span className="md:hidden block text-xs text-ink-soft">{label}</span>
+      {children}
+    </td>
   );
 }

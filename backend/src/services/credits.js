@@ -19,7 +19,7 @@ export function hasCredits(userId, amount = 1) {
 /**
  * Add credits to user account (after purchase)
  */
-export function addCredits(userId, amount, referenceId = null, description = null) {
+export function addCredits(userId, amount, referenceId = null, description = null, type = "purchase") {
   const db = getDb();
   
   // Update user balance
@@ -28,8 +28,8 @@ export function addCredits(userId, amount, referenceId = null, description = nul
   // Log transaction
   db.prepare(`
     INSERT INTO credit_transactions (user_id, amount, type, reference_id, description)
-    VALUES (?, ?, 'purchase', ?, ?)
-  `).run(userId, amount, referenceId, description);
+    VALUES (?, ?, ?, ?, ?)
+  `).run(userId, amount, type, referenceId, description);
   
   return getUserCredits(userId);
 }
@@ -66,7 +66,7 @@ export function getCreditHistory(userId, limit = 50) {
     SELECT id, amount, type, reference_id, description, created_at
     FROM credit_transactions
     WHERE user_id = ?
-    ORDER BY created_at DESC
+    ORDER BY id DESC
     LIMIT ?
   `).all(userId, limit);
 }

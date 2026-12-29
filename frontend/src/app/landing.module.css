@@ -1,0 +1,304 @@
+/* Every row of the page shares the same column lines, set by --gutter and --lead. */
+.page {
+  --gutter: clamp(24px, 5vw, 128px);
+  --lead: calc((100% - var(--gutter)) * 0.3457);
+  background: var(--paper);
+  min-height: 100svh;
+}
+
+.hero {
+  display: grid;
+  grid-template-columns: var(--lead) 1fr;
+  padding-left: var(--gutter);
+  height: clamp(460px, 58.2svh, 760px);
+}
+
+.intro {
+  display: grid;
+  grid-template-rows: auto 1fr;
+  padding: clamp(40px, 7.1svh, 80px) 32px 40px 0;
+}
+
+.name {
+  font-size: 64px;
+  line-height: 1;
+  font-weight: 500;
+  letter-spacing: -0.04em;
+}
+
+.pitch {
+  align-self: center;
+}
+
+.tagline {
+  max-width: 13.6em;
+  font-size: clamp(24px, 2.02vw, 34px);
+  line-height: 1.24;
+  font-weight: 500;
+  letter-spacing: -0.018em;
+  text-wrap: balance;
+}
+
+.picture {
+  position: relative;
+  overflow: hidden;
+}
+
+.band {
+  display: grid;
+  grid-template-columns: var(--lead) 1fr auto;
+  align-items: center;
+  min-height: 64px;
+  padding: 0 var(--gutter);
+  /* --lead counts one gutter, this row has two */
+  --lead: calc(100% * 0.3457);
+  background: var(--band);
+  color: var(--band-ink);
+  font-size: 17px;
+  font-weight: 500;
+}
+
+.steps {
+  display: grid;
+  grid-template-columns: 34.57fr 31.33fr 34.1fr;
+  padding: 38px var(--gutter) 34px;
+}
+
+.step {
+  padding-right: 40px;
+}
+
+.step:last-child {
+  padding-right: 0;
+}
+
+.step h2 {
+  font-size: 20px;
+  line-height: 1.45;
+  font-weight: 600;
+}
+
+.step p {
+  margin-top: 4px;
+  font-size: 15px;
+  color: var(--ink-soft);
+}
+
+.palette {
+  display: flex;
+  max-width: 260px;
+  margin-top: 26px;
+}
+
+.palette span {
+  flex: 1;
+  aspect-ratio: 1;
+}
+
+.fonts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px 18px;
+  margin-top: 22px;
+  color: #3a2a22;
+}
+
+.fontHeading {
+  font: 400 34px/1 var(--font-young-serif), serif;
+}
+
+.fontBody {
+  font: 500 19px/1 var(--font-karla), sans-serif;
+}
+
+.campaign {
+  max-width: 12em;
+  margin-top: 24px;
+  font-size: 26px;
+  line-height: 1.2;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+
+.step .campaignText {
+  max-width: 22em;
+  margin-top: 12px;
+}
+
+.creatives {
+  display: grid;
+  grid-template: "text story" auto "display story" 1fr / 284fr 135fr;
+  column-gap: 23px;
+}
+
+.creatives > :first-child {
+  grid-area: text;
+}
+
+/* The two ads scale with their box, so all their sizes are in cqw. */
+.ad {
+  position: relative;
+  container-type: inline-size;
+  overflow: hidden;
+  font-family: var(--font-karla), sans-serif;
+  font-weight: 500;
+}
+
+.ad strong {
+  display: block;
+  font: 400 8.5cqw/1.12 var(--font-young-serif), serif;
+  letter-spacing: -0.01em;
+}
+
+.copy,
+.action {
+  position: absolute;
+}
+
+.copy span {
+  display: block;
+  line-height: 1.4;
+}
+
+.action {
+  font-weight: 600;
+}
+
+.display {
+  grid-area: display;
+  align-self: end;
+  aspect-ratio: 480 / 251;
+  margin-top: 24px;
+  color: #3a2a22;
+}
+
+.display .copy {
+  left: 5.42cqw;
+  top: 5.42cqw;
+  width: 39.2cqw;
+}
+
+.display strong {
+  font-size: 6.04cqw;
+}
+
+.display .copy span {
+  margin-top: 2.08cqw;
+  font-size: 3.12cqw;
+}
+
+.display .action {
+  left: 5.42cqw;
+  bottom: 5cqw;
+  padding: 1.88cqw 3.33cqw;
+  border-radius: 0.62cqw;
+  font-size: 2.92cqw;
+  background: #3a2a22;
+  color: #f6f0e4;
+}
+
+.story {
+  grid-area: story;
+  align-self: start;
+  aspect-ratio: 9 / 16;
+  color: #f6f0e4;
+}
+
+.story .copy {
+  left: 7.78cqw;
+  right: 7.78cqw;
+  top: 16.1cqw;
+}
+
+.story strong {
+  font-size: 11.39cqw;
+}
+
+.story .copy span {
+  max-width: 73cqw;
+  margin-top: 3.89cqw;
+  font-size: 4.72cqw;
+}
+
+.story .action {
+  left: 7.78cqw;
+  bottom: 8.89cqw;
+  padding: 3.06cqw 5.56cqw;
+  border-radius: 0.83cqw;
+  font-size: 4.44cqw;
+  background: #f4eee2;
+  color: #3a2a22;
+}
+
+@media (max-width: 1100px) {
+  .steps {
+    grid-template-columns: 34.57fr 65.43fr;
+    row-gap: 48px;
+  }
+
+  .step:last-child {
+    grid-column: 1 / -1;
+  }
+
+  .creatives {
+    grid-template: "text display story" / 34.57fr 44fr 21.43fr;
+  }
+}
+
+@media (max-width: 760px) {
+  .hero {
+    display: block;
+    height: auto;
+    padding-left: 0;
+  }
+
+  .intro {
+    display: block;
+    padding: 40px var(--gutter) 44px;
+  }
+
+  .name {
+    font-size: 52px;
+  }
+
+  .tagline {
+    margin-top: 40px;
+    font-size: 26px;
+  }
+
+  .picture {
+    aspect-ratio: 5 / 4;
+  }
+
+  .band {
+    grid-template-columns: 1fr auto;
+    gap: 2px 16px;
+    padding-block: 14px;
+    font-size: 16px;
+  }
+
+  .band :nth-child(2) {
+    grid-row: 2;
+    grid-column: 1 / -1;
+  }
+
+  .steps {
+    display: block;
+    padding-block: 40px 56px;
+  }
+
+  .step {
+    padding: 0;
+  }
+
+  .step + .step {
+    margin-top: 52px;
+  }
+
+  .creatives {
+    display: grid;
+    grid-template: "text story" auto "display story" 1fr / 284fr 135fr;
+  }
+}

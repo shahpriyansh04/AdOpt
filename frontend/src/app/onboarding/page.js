@@ -3,15 +3,14 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import { useRouter } from "next/navigation";
 import Button from "@/components/ui/Button";
-import Input from "@/components/ui/Input";
+import { fieldStyle } from "@/components/ui/Input";
 import LoadingState from "@/components/ui/LoadingState";
+import Notice from "@/components/ui/Notice";
 import { useAuth } from "@/contexts/AuthContext";
+import { apiFetch } from "@/lib/api";
 
 // URL validation regex as per spec
-const URL_REGEX = /^https?:\/\/(www\.)?[-a-zA-Z0-9@:%._\+~#=]{1,256}\.[a-zA-Z0-9()]{1,6}\b([-a-zA-Z0-9()@:%_\+.~#?&//=]*)$/;
-
-// API base URL
-const API_BASE = process.env.NEXT_PUBLIC_API_BASE || "http://localhost:4000";
+const URL_REGEX = /^https?:\/\/(www\.)?[-a-zA-Z0-9@:%._\+~#=]{1,256}\.[a-zA-Z0-9()]{1,24}\b([-a-zA-Z0-9()@:%_\+.~#?&//=]*)$/;
 
 /**
  * Normalize URL:
@@ -34,7 +33,7 @@ function normalizeUrl(rawUrl) {
 
 export default function OnboardingPage() {
   const router = useRouter();
-  const { isAuthenticated, isLoading: authLoading, getAuthHeaders, checkUserStatus } = useAuth();
+  const { isAuthenticated, isLoading: authLoading, checkUserStatus } = useAuth();
   const [step, setStep] = useState("checking"); // checking, input, loading
   const [brandUrl, setBrandUrl] = useState("");
   const [error, setError] = useState("");
@@ -56,7 +55,10 @@ export default function OnboardingPage() {
       const status = await checkUserStatus();
       hasCheckedRef.current = true;
 
-      if (status?.has_data) {
+      // ?restart=1 analyses the website again, for example after adding an API key
+      const restart = new URLSearchParams(window.location.search).has("restart");
+
+      if (status?.has_data && !restart) {
         // User already has data, redirect to dashboard
         localStorage.setItem("scrapeJobId", status.job_id);
         router.push("/dashboard");
@@ -72,6 +74,7 @@ export default function OnboardingPage() {
       }
 
       // No data, show input form
+      if (restart) setBrandUrl(status?.url || "");
       setStep("input");
     };
 
@@ -81,9 +84,7 @@ export default function OnboardingPage() {
   // Poll for job status with auth
   const pollStatus = useCallback(async (jid) => {
     try {
-      const res = await fetch(`${API_BASE}/api/v1/onboarding/status/${jid}`, {
-        headers: getAuthHeaders()
-      });
+      const res = await apiFetch(`/api/v1/onboarding/status/${jid}`);
       
       if (res.status === 401) {
         // Token expired, redirect to login
@@ -120,7 +121,7 @@ export default function OnboardingPage() {
     } catch (err) {
       console.error("Polling error:", err);
     }
-  }, [router, getAuthHeaders]);
+  }, [router]);
 
   // Start polling when jobId is set
   useEffect(() => {
@@ -174,12 +175,8 @@ export default function OnboardingPage() {
     
     try {
       // Fire-and-forget POST to initiate scrape with auth
-      const res = await fetch(`${API_BASE}/api/v1/onboarding/initiate`, {
+      const res = await apiFetch("/api/v1/onboarding/initiate", {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          ...getAuthHeaders()
-        },
         body: JSON.stringify({
           client_timestamp: new Date().toISOString(),
           url: normalizedUrl,
@@ -215,78 +212,49 @@ export default function OnboardingPage() {
 
   // Show loading while checking auth
   if (step === "checking" || authLoading) {
-    return (
-      <div className="min-h-screen bg-[#0f0d15] flex items-center justify-center">
-        <div className="text-white/50">Loading...</div>
-      </div>
-    );
+    return <div role="status" className="min-h-screen flex items-center justify-center text-ink-soft">Loading...</div>;
   }
 
   return (
-    <div className="relative min-h-screen bg-[#0f0d15] overflow-hidden">
-      {/* Background glow effect */}
-      <div className="pointer-events-none absolute inset-0">
-        <div 
-          className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[400px] rounded-full animate-glow-pulse"
-          style={{
-            background: "radial-gradient(ellipse, rgba(232, 168, 124, 0.08) 0%, transparent 70%)"
-          }}
-        />
+    <main className="min-h-svh flex flex-col bg-paper">
+      <p className="px-6 md:px-[5vw] pt-10 md:pt-14 text-[27px] leading-none font-medium tracking-[-0.035em]">AdOpt</p>
+
+      <div className="flex-1 flex flex-col justify-end px-6 md:px-[5vw] pt-16 pb-9 md:pb-12">
+        <h1 className="text-[38px] md:text-[56px] leading-[1.05] font-medium tracking-[-0.035em]">Enter your brand</h1>
+        <p className="mt-4 max-w-[34ch] text-lg text-ink-soft">
+          Drop your website URL and we&apos;ll analyze your brand identity
+        </p>
       </div>
 
-      {/* Main Content - Centered Modal */}
-      <div className="relative z-10 flex items-center justify-center min-h-screen px-6 py-12">
+      {/* The band has no colour yet: that comes from the website */}
+      <div className="min-h-[216px] md:min-h-[188px] px-6 md:px-[5vw] py-9 md:py-12 bg-band text-band-ink">
         {step === "input" && (
-          <div 
-            className="bg-[rgba(15,13,21,0.85)] backdrop-blur-2xl rounded-3xl p-8 md:p-12 w-full max-w-lg animate-scale-in border border-[rgba(250,246,241,0.08)]"
-            style={{
-              boxShadow: "0 25px 80px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(250, 246, 241, 0.08)"
-            }}
-          >
-            <div className="text-center mb-8">
-              <h1 className="text-3xl font-serif text-[#faf6f1] mb-3">Enter your brand</h1>
-              <p className="text-sm text-white/50">
-                Drop your website URL and we'll analyze your brand identity
-              </p>
-            </div>
-
-            <div className="space-y-6">
-              <div>
-                <Input
-                  id="brandUrl"
-                  placeholder="https://yourbrand.com"
-                  value={brandUrl}
-                  onChange={(e) => {
-                    setBrandUrl(e.target.value);
-                    setError(""); // Clear error on input change
-                  }}
-                  className="text-center text-lg"
-                  onKeyDown={(e) => e.key === "Enter" && handleContinue()}
-                />
-                {error && (
-                  <p className="mt-2 text-sm text-[#e8a87c] text-center">{error}</p>
-                )}
-              </div>
-
-              <Button 
-                variant="primary" 
-                onClick={handleContinue}
-                className="w-full"
-                disabled={!brandUrl.trim()}
-              >
-                Continue
-              </Button>
-            </div>
+          <div className="flex flex-col sm:flex-row gap-3 max-w-[860px]">
+            <input
+              id="brandUrl"
+              aria-label="Website address"
+              placeholder="https://yourbrand.com"
+              value={brandUrl}
+              onChange={(e) => {
+                setBrandUrl(e.target.value);
+                setError(""); // Clear error on input change
+              }}
+              className={`${fieldStyle} h-14 md:h-16 text-lg md:text-[22px]`}
+              onKeyDown={(e) => e.key === "Enter" && handleContinue()}
+            />
+            <Button 
+              variant="primary" 
+              onClick={handleContinue}
+              className="min-h-14 md:min-h-16 px-9 text-lg disabled:opacity-100 disabled:bg-solid/60"
+              disabled={!brandUrl.trim()}
+            >
+              Continue
+            </Button>
           </div>
         )}
 
         {step === "loading" && (
-          <div 
-            className="bg-[rgba(15,13,21,0.85)] backdrop-blur-2xl rounded-3xl p-8 md:p-12 w-full max-w-lg animate-scale-in border border-[rgba(250,246,241,0.08)]"
-            style={{
-              boxShadow: "0 25px 80px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(250, 246, 241, 0.08)"
-            }}
-          >
+          <div className="max-w-[860px]">
             <LoadingState 
               messages={[
                 "Gathering colors",
@@ -299,6 +267,10 @@ export default function OnboardingPage() {
           </div>
         )}
       </div>
-    </div>
+
+      <div className="flex-1 px-6 md:px-[5vw] py-6">
+        {error && <Notice className="max-w-[860px]">{error}</Notice>}
+      </div>
+    </main>
   );
 }

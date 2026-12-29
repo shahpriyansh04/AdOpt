@@ -4,9 +4,15 @@ Paste your website, add your Instagram handle, and get ad campaigns that look li
 
 `Next.js` `React` `Tailwind CSS` `Node.js` `Express` `SQLite` `Gemini` `Playwright` `sharp` `Cloudinary` `Dodo Payments` `JWT`
 
-![A campaign in AdOpt with three creatives](docs/screenshots/campaign.webp)
+![A campaign in AdOpt with creatives in several formats](docs/screenshots/campaign.webp)
 
-[What we built](#what-we-built) · [Tech stack and why](#tech-stack-and-why) · [Decisions](#decisions-worth-explaining) · [Limits](#limits) · [Run it](#run-it-locally)
+[Demo](#demo) · [What we built](#what-we-built) · [Tech stack and why](#tech-stack-and-why) · [Decisions](#decisions-worth-explaining) · [Limits](#limits) · [Run it](#run-it-locally)
+
+## Demo
+
+[![AdOpt demo, looping preview](docs/demo/preview.webp)](docs/demo/adopt-demo.mp4)
+
+[Watch the full demo](docs/demo/adopt-demo.mp4) (3 min 34 s, 1440p, no sound). Recorded without API keys: the website crawl, colours, fonts, editor and credits are real. AI text and images, Instagram, payments and metrics are simulated and labelled. The brand is fictional.
 
 ## The problem
 
@@ -55,7 +61,7 @@ Every format has its own rules, which go into the prompt:
 
 ![Creative editor](docs/screenshots/editor.webp)
 
-Change the copy, hide parts of the ad, or replace the image.
+Change the copy, font size and brightness, hide parts of the ad, or replace the image. Every edit can be undone.
 
 ### 5. Credits and payments
 
@@ -80,25 +86,23 @@ Each creative costs one credit, taken only after it has been generated. Credits 
 - **The crawl runs in the background.** Reading ten pages takes too long for one request. The API answers at once with a job ID, and the app checks its progress.
 - **Images are generated without text.** The copy is placed on top by the app. It stays sharp and editable, and changing a headline doesn't need a new image.
 - **A payment counts once.** Payment providers can send the same webhook twice, so each payment ID is recorded and repeats are ignored. The signature is checked against the raw request body before anything else happens.
+- **Users can bring their own Gemini key.** It stays in their browser and goes along with each request. The server does not store it.
+- **Demo mode is not a fallback for errors.** Simulated answers appear only when there is no key at all, and they are marked as demo. A rejected key shows an error.
+- **The crawler only opens public addresses.** It visits whatever users type, so all its traffic goes through a small proxy that refuses private networks.
 - **Suggestions are saved.** Opening the dashboard again doesn't call the model again.
 
 ## Limits
 
 - Crawls run inside the API process without a queue. A restart during a crawl loses it.
 - SQLite ties the app to one server. More servers would need a shared database such as Postgres.
+- Instagram often asks visitors to log in. Then the analysis fails unless the server has the cookies of a signed-in account.
+- No ad account is connected, so the numbers on the metrics page are sample data.
+- The layout is made for desktop screens.
 - Some sites block automated browsers, so their brand DNA has less detail.
 
 ## Run it locally
 
-You need Node.js 20.6 or later. Put your own values in `backend/.env`:
-
-| Variable | Used for |
-|---|---|
-| `JWT_SECRET` | Signing sessions |
-| `GEMINI_API_KEY` | Brand analysis, copy and images |
-| `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` | Image storage |
-| `DODO_API_KEY`, `DODO_WEBHOOK_SECRET`, `DODO_ENVIRONMENT` | Payments |
-| `CORS_ORIGIN` | Frontend address, `http://localhost:3000` by default |
+You need Node.js 22 or later. No keys are needed: without them the app runs in demo mode.
 
 Start the API on port 4000:
 
@@ -106,6 +110,7 @@ Start the API on port 4000:
 cd backend
 npm install
 npx playwright install chromium
+cp .env.example .env
 npm run dev
 ```
 
@@ -114,10 +119,31 @@ In a second terminal, start the app on port 3000:
 ```sh
 cd frontend
 npm install
+cp .env.example .env.local
 npm run dev
 ```
 
-If the API runs elsewhere, set `NEXT_PUBLIC_API_BASE`.
+New accounts start with no credits. With `ENABLE_DEMO_PAYMENTS=true`, as in the example file, you can add some on the Credits page for free.
+
+### What works without keys
+
+| Service | With a key | Without |
+|---|---|---|
+| Gemini | Real analysis, copy and images. Set `GEMINI_API_KEY`, or add your own key in Settings, Integrations | Simulated answers based on the crawled site, marked as demo. The crawl, colours and fonts are always real |
+| Instagram | Reads the public profile | Posts simulated from the website's images |
+| Cloudinary | Stores images | Images are saved on the server's disk |
+| Dodo Payments | Real checkout | Buying is off, or simulated with `ENABLE_DEMO_PAYMENTS=true` |
+
+## Deploy
+
+**API on Render.** [render.yaml](render.yaml) describes the service. Create a blueprint from this repository and fill in `CORS_ORIGIN` with the address of the frontend.
+
+- It runs in Docker, because the crawler needs Chromium and its system libraries.
+- SQLite and saved images need a persistent disk, which Render offers on paid plans only. Without a disk, all accounts and campaigns are lost on every deploy or restart.
+- A crawl of a small test site used about 560 MB for the API and Chromium together. It also finished within a 512 MB limit, but larger sites need more, so the blueprint asks for a 2 GB plan.
+- For Dodo, point the webhook to `/api/webhooks/dodo`.
+
+**Frontend on Vercel.** Set the root directory to `frontend` and `NEXT_PUBLIC_API_BASE` to the address of the API before the build.
 
 ## More
 

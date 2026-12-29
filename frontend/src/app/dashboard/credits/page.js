@@ -1,15 +1,27 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { Suspense, useState, useEffect, useCallback } from "react";
 import { useSearchParams } from "next/navigation";
 import { useAuth } from "@/contexts/AuthContext";
-import GlassCard from "@/components/ui/GlassCard";
 import Button from "@/components/ui/Button";
-import { Coins, Sparkles, Check, ArrowRight, History, Zap } from "lucide-react";
+import Modal from "@/components/ui/Modal";
+import DemoBadge from "@/components/ui/DemoBadge";
+import Notice from "@/components/ui/Notice";
+import { Band, PageHeader } from "@/components/ui/Page";
+import Tag from "@/components/ui/Tag";
+import { apiFetch, apiJson } from "@/lib/api";
+import { Check, ArrowRight } from "lucide-react";
 
-const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000";
-
+// useSearchParams needs a Suspense boundary to build
 export default function CreditsPage() {
+  return (
+    <Suspense>
+      <Credits />
+    </Suspense>
+  );
+}
+
+function Credits() {
   const { token } = useAuth();
   const searchParams = useSearchParams();
   const [credits, setCredits] = useState(0);
@@ -17,32 +29,15 @@ export default function CreditsPage() {
   const [packages, setPackages] = useState([]);
   const [loading, setLoading] = useState(true);
   const [checkoutLoading, setCheckoutLoading] = useState(null);
-  const [showSuccess, setShowSuccess] = useState(false);
+  const [success, setSuccess] = useState(null);
+  const [mode, setMode] = useState(null);
+  const [error, setError] = useState(null);
+  const [demoPackage, setDemoPackage] = useState(null);
 
-  // Check for success redirect from Dodo checkout
-  useEffect(() => {
-    if (searchParams.get("success") === "true") {
-      setShowSuccess(true);
-      // Refresh credits after successful payment
-      fetchCredits();
-      // Hide success message after 5 seconds
-      const timer = setTimeout(() => setShowSuccess(false), 5000);
-      return () => clearTimeout(timer);
-    }
-  }, [searchParams]);
-
-  // Fetch user credits and packages
-  useEffect(() => {
-    fetchCredits();
-    fetchPackages();
-  }, [token]);
-
-  const fetchCredits = async () => {
+  const fetchCredits = useCallback(async () => {
     if (!token) return;
     try {
-      const res = await fetch(`${API_BASE}/api/payments/credits`, {
-        headers: { Authorization: `Bearer ${token}` },
-      });
+      const res = await apiFetch("/api/payments/credits");
       if (res.ok) {
         const data = await res.json();
         setCredits(data.credits);
@@ -53,46 +48,76 @@ export default function CreditsPage() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [token]);
 
-  const fetchPackages = async () => {
+  const fetchPackages = useCallback(async () => {
     try {
-      const res = await fetch(`${API_BASE}/api/payments/packages`);
-      if (res.ok) {
-        const data = await res.json();
-        setPackages(data.packages || []);
-      }
+      const data = await apiJson("/api/payments/packages");
+      setPackages(data.packages || []);
+      setMode(data.mode);
     } catch (error) {
-      console.error("Failed to fetch packages:", error);
+      setError(error.message);
+    }
+  }, []);
+
+  // Fetch user credits and packages
+  useEffect(() => {
+    fetchCredits();
+    fetchPackages();
+  }, [fetchCredits, fetchPackages]);
+
+  // Back from the Dodo checkout. Credits arrive by webhook, so look again a few times.
+  const returned = searchParams.get("success") === "true";
+  const paymentStatus = searchParams.get("status");
+  useEffect(() => {
+    if (!returned) return;
+    if (paymentStatus && paymentStatus !== "succeeded") {
+      setError("The payment was not completed. No credits were added.");
+      return;
+    }
+    setSuccess("Your credits have been added to your account.");
+    const timers = [2000, 5000, 10000].map((ms) => setTimeout(fetchCredits, ms));
+    timers.push(setTimeout(() => setSuccess(null), 12000));
+    return () => timers.forEach(clearTimeout);
+  }, [returned, paymentStatus, fetchCredits]);
+
+  const finishDemoCheckout = async () => {
+    setCheckoutLoading(demoPackage.id);
+    setError(null);
+    try {
+      await apiJson("/api/payments/demo-checkout", {
+        method: "POST",
+        body: JSON.stringify({ productId: demoPackage.id }),
+      });
+      setSuccess(`Demo purchase: ${demoPackage.credits} credits were added. No money was charged.`);
+      setTimeout(() => setSuccess(null), 8000);
+      fetchCredits();
+    } catch (error) {
+      setError(error.message);
+    } finally {
+      setCheckoutLoading(null);
+      setDemoPackage(null);
     }
   };
 
   const handleBuyCredits = async (productId) => {
     if (!token) return;
+    setError(null);
+    if (mode === "demo") {
+      setDemoPackage(packages.find((p) => p.id === productId));
+      return;
+    }
     setCheckoutLoading(productId);
-    
+
     try {
-      const res = await fetch(`${API_BASE}/api/payments/checkout`, {
+      const data = await apiJson("/api/payments/checkout", {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
-        },
         body: JSON.stringify({ productId }),
       });
-      
-      if (res.ok) {
-        const data = await res.json();
-        // Redirect to Dodo checkout
-        window.location.href = data.checkoutUrl;
-      } else {
-        const error = await res.json();
-        console.error("Checkout error:", error);
-        alert("Failed to start checkout. Please try again.");
-      }
+      // Redirect to Dodo checkout
+      window.location.href = data.checkoutUrl;
     } catch (error) {
-      console.error("Checkout error:", error);
-      alert("Failed to start checkout. Please try again.");
+      setError(error.message);
     } finally {
       setCheckoutLoading(null);
     }
@@ -113,165 +138,130 @@ export default function CreditsPage() {
   };
 
   return (
-    <div className="min-h-screen bg-[#0f0d15]">
-      <div className="max-w-5xl mx-auto px-6 py-12">
-        {/* Success Banner */}
-        {showSuccess && (
-          <div className="mb-8 p-4 rounded-2xl bg-gradient-to-r from-green-500/20 to-emerald-500/20 border border-green-500/30 flex items-center gap-3 animate-fade-in">
-            <div className="w-10 h-10 rounded-full bg-green-500/20 flex items-center justify-center">
-              <Check className="w-5 h-5 text-green-400" />
-            </div>
-            <div>
-              <p className="text-green-400 font-medium">Payment successful!</p>
-              <p className="text-green-400/70 text-sm">Your credits have been added to your account.</p>
-            </div>
-          </div>
+    <div className="pb-16">
+      {success && (
+        <Notice tone="success" className="mx-5 md:mx-12 mt-6">
+          <strong className="block font-medium">Payment successful!</strong>
+          {success}
+        </Notice>
+      )}
+      {error && <Notice className="mx-5 md:mx-12 mt-6">{error}</Notice>}
+
+      <PageHeader title="Credits" description="Purchase credits to generate AI-powered ads" />
+
+      {/* Current Balance */}
+      <Band className="py-6 md:py-7 justify-between items-end">
+        <div>
+          <p>Available Credits</p>
+          <p className="text-[52px] md:text-[64px] leading-none font-medium tracking-[-0.04em] mt-1">{loading ? "..." : credits}</p>
+        </div>
+        <div className="text-right">
+          <p>Cost per ad</p>
+          <p className="text-xl">1 credit</p>
+        </div>
+      </Band>
+
+      {/* Credit Packages */}
+      <section className="px-5 md:px-12 pt-10">
+        <h2 className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xl font-medium">
+          Buy Credits
+          {mode === "demo" && <DemoBadge>Demo payments, no charge</DemoBadge>}
+        </h2>
+        {mode === "off" && (
+          <p className="mt-3 text-ink-soft">Buying credits is not available on this server yet.</p>
         )}
 
-        {/* Header */}
-        <div className="mb-12">
-          <h1 className="text-3xl font-serif text-white mb-2">Credits</h1>
-          <p className="text-white/50">Purchase credits to generate AI-powered ads</p>
-        </div>
-
-        {/* Current Balance */}
-        <GlassCard className="mb-8" variant="heavy">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-4">
-              <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-[#e8a87c] to-[#d49468] flex items-center justify-center shadow-lg shadow-[#e8a87c]/20">
-                <Coins className="w-7 h-7 text-[#0f0d15]" />
+        <div className="mt-6 grid lg:grid-cols-3 border border-line-strong empty:hidden divide-y lg:divide-y-0 lg:divide-x divide-line-strong">
+          {packages.map((pkg) => (
+            <div key={pkg.id} className={`flex flex-col p-6 md:p-7 ${pkg.popular ? "bg-raised" : ""}`}>
+              <div className="flex items-start justify-between gap-3">
+                <h3 className="text-xl font-medium">{pkg.name}</h3>
+                {pkg.popular && <Tag strong>Popular</Tag>}
               </div>
-              <div>
-                <p className="text-white/50 text-sm mb-1">Available Credits</p>
-                <p className="text-4xl font-light text-white">
-                  {loading ? "..." : credits}
-                </p>
-              </div>
-            </div>
-            <div className="text-right">
-              <p className="text-white/30 text-xs uppercase tracking-wider mb-1">Cost per ad</p>
-              <p className="text-white/70">1 credit</p>
-            </div>
-          </div>
-        </GlassCard>
+              <p className="mt-0.5 text-[15px] text-ink-soft">{pkg.description || `${pkg.credits} credits`}</p>
 
-        {/* Credit Packages */}
-        <div className="mb-12">
-          <h2 className="text-lg font-medium text-white mb-6 flex items-center gap-2">
-            <Zap className="w-5 h-5 text-[#e8a87c]" />
-            Buy Credits
-          </h2>
-          
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            {packages.map((pkg) => (
-              <GlassCard 
-                key={pkg.id} 
-                className={`relative overflow-hidden transition-all hover:scale-[1.02] ${
-                  pkg.popular ? "ring-2 ring-[#e8a87c]/50" : ""
-                }`}
-              >
-                {pkg.popular && (
-                  <div className="absolute top-0 right-0 px-3 py-1 bg-gradient-to-r from-[#e8a87c] to-[#d49468] text-[#0f0d15] text-xs font-semibold rounded-bl-xl">
-                    Popular
-                  </div>
+              <p className="mt-6 flex items-baseline gap-2.5">
+                <span className="text-[38px] leading-none font-medium tracking-[-0.03em]">{pkg.priceDisplay}</span>
+                {pkg.credits > 0 && pkg.price > 0 && (
+                  <span className="text-sm text-ink-soft">({(pkg.price / 100 / pkg.credits).toFixed(2)}/credit)</span>
                 )}
-                
-                <div className="mb-6">
-                  <h3 className="text-xl font-medium text-white mb-1">{pkg.name}</h3>
-                  <p className="text-white/40 text-sm">
-                    {pkg.description || `${pkg.credits} credits`}
-                  </p>
-                </div>
-                
-                <div className="mb-6">
-                  <span className="text-3xl font-light text-white">{pkg.priceDisplay}</span>
-                  {pkg.credits > 0 && pkg.price > 0 && (
-                    <span className="text-white/40 text-sm ml-2">
-                      ({(pkg.price / 100 / pkg.credits).toFixed(1)}/credit)
-                    </span>
-                  )}
-                </div>
-                
-                <ul className="space-y-2 mb-6">
-                  <li className="flex items-center gap-2 text-white/60 text-sm">
-                    <Check className="w-4 h-4 text-[#e8a87c]" />
-                    {pkg.credits} ad generations
-                  </li>
-                  <li className="flex items-center gap-2 text-white/60 text-sm">
-                    <Check className="w-4 h-4 text-[#e8a87c]" />
-                    No expiry
-                  </li>
-                  <li className="flex items-center gap-2 text-white/60 text-sm">
-                    <Check className="w-4 h-4 text-[#e8a87c]" />
-                    Instant delivery
-                  </li>
-                </ul>
-                
-                <Button
-                  variant={pkg.popular ? "primary" : "outline"}
-                  className="w-full"
-                  onClick={() => handleBuyCredits(pkg.id)}
-                  disabled={checkoutLoading === pkg.id}
-                >
-                  {checkoutLoading === pkg.id ? (
-                    "Loading..."
-                  ) : (
-                    <>
-                      Buy Now
-                      <ArrowRight className="w-4 h-4" />
-                    </>
-                  )}
-                </Button>
-              </GlassCard>
-            ))}
-          </div>
-        </div>
+              </p>
 
-        {/* Transaction History */}
-        <div>
-          <h2 className="text-lg font-medium text-white mb-6 flex items-center gap-2">
-            <History className="w-5 h-5 text-[#e8a87c]" />
-            Transaction History
-          </h2>
-          
-          <GlassCard>
-            {loading ? (
-              <p className="text-white/40 text-center py-8">Loading...</p>
-            ) : history.length === 0 ? (
-              <div className="text-center py-12">
-                <Sparkles className="w-12 h-12 text-white/20 mx-auto mb-4" />
-                <p className="text-white/40">No transactions yet</p>
-                <p className="text-white/30 text-sm mt-1">Purchase credits to get started</p>
-              </div>
-            ) : (
-              <div className="divide-y divide-white/5">
-                {history.map((tx) => (
-                  <div key={tx.id} className="flex items-center justify-between py-4 first:pt-0 last:pb-0">
-                    <div className="flex items-center gap-3">
-                      <div className={`w-8 h-8 rounded-full flex items-center justify-center ${
-                        tx.amount > 0 
-                          ? "bg-green-500/20 text-green-400" 
-                          : "bg-white/10 text-white/60"
-                      }`}>
-                        {tx.amount > 0 ? "+" : "-"}
-                      </div>
-                      <div>
-                        <p className="text-white/80 text-sm">{tx.description || tx.type}</p>
-                        <p className="text-white/40 text-xs">{formatDate(tx.created_at)}</p>
-                      </div>
-                    </div>
-                    <span className={`font-medium ${
-                      tx.amount > 0 ? "text-green-400" : "text-white/60"
-                    }`}>
-                      {tx.amount > 0 ? "+" : ""}{tx.amount}
-                    </span>
-                  </div>
+              <ul className="mt-6 mb-7 space-y-2 text-[15px]">
+                {[`${pkg.credits} ad generations`, "No expiry", "Instant delivery"].map((item) => (
+                  <li key={item} className="flex items-center gap-2.5">
+                    <Check className="w-4 h-4 shrink-0" strokeWidth={1.8} />
+                    {item}
+                  </li>
                 ))}
-              </div>
-            )}
-          </GlassCard>
+              </ul>
+
+              <Button
+                variant={pkg.popular ? "primary" : "outline"}
+                className="w-full mt-auto"
+                onClick={() => handleBuyCredits(pkg.id)}
+                disabled={checkoutLoading === pkg.id}
+              >
+                {checkoutLoading === pkg.id ? (
+                  "Loading..."
+                ) : (
+                  <>
+                    Buy Now
+                    <ArrowRight className="w-[18px] h-[18px]" strokeWidth={1.6} />
+                  </>
+                )}
+              </Button>
+            </div>
+          ))}
         </div>
-      </div>
+      </section>
+
+      {/* Transaction History */}
+      <section className="px-5 md:px-12 mt-12 md:mt-16">
+        <h2 className="pb-4 border-b border-line-strong text-xl font-medium">Transaction History</h2>
+        {loading ? (
+          <p role="status" className="py-6 text-ink-soft">Loading...</p>
+        ) : history.length === 0 ? (
+          <div className="py-8">
+            <p className="font-medium">No transactions yet</p>
+            <p className="mt-1 text-[15px] text-ink-soft">Purchase credits to get started</p>
+          </div>
+        ) : (
+          <ul>
+            {history.map((tx) => (
+              <li key={tx.id} className="flex items-baseline justify-between gap-6 py-3.5 border-b border-line">
+                <span className="min-w-0 md:flex-1 md:grid md:grid-cols-[1fr_200px] md:gap-6 md:items-baseline">
+                  <span className="block text-[15px] [overflow-wrap:anywhere]">{tx.description || tx.type}</span>
+                  <span className="block text-sm text-ink-soft">{formatDate(tx.created_at)}</span>
+                </span>
+                <span className={`w-14 shrink-0 text-right font-medium ${tx.amount > 0 ? "text-success" : ""}`}>
+                  {tx.amount > 0 ? "+" : ""}{tx.amount}
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      {/* Demo checkout */}
+      <Modal
+        isOpen={Boolean(demoPackage)}
+        onClose={() => setDemoPackage(null)}
+        title="Demo checkout"
+        description="Payments are simulated here. No card is needed and nothing is charged."
+      >
+        {demoPackage && (
+          <>
+            <p className="mb-6 py-4 border-y border-line flex justify-between gap-4 font-medium">
+              <span>{demoPackage.name}, {demoPackage.credits} credits</span>
+              <span>{demoPackage.priceDisplay}</span>
+            </p>
+            <Button className="w-full" onClick={finishDemoCheckout} disabled={Boolean(checkoutLoading)}>
+              {checkoutLoading ? "Adding credits..." : "Complete demo purchase"}
+            </Button>
+          </>
+        )}
+      </Modal>
     </div>
   );
 }

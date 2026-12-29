@@ -1,8 +1,7 @@
 "use client";
 
 import { createContext, useContext, useState, useEffect, useCallback } from "react";
-
-const API_BASE = process.env.NEXT_PUBLIC_API_BASE || "http://localhost:4000";
+import { apiFetch } from "@/lib/api";
 
 const AuthContext = createContext(null);
 
@@ -45,41 +44,18 @@ export function AuthProvider({ children }) {
     localStorage.removeItem("brandUrl");
   }, []);
 
-  // Helper function to get auth headers for API requests
-  const getAuthHeaders = useCallback(() => {
-    if (!token) return {};
-    return {
-      Authorization: `Bearer ${token}`
-    };
-  }, [token]);
-
-  // Helper function to make authenticated API requests
-  const authFetch = useCallback(async (url, options = {}) => {
-    const headers = {
-      ...options.headers,
-      ...getAuthHeaders()
-    };
-    
-    const response = await fetch(url, {
-      ...options,
-      headers
-    });
-    
-    // If unauthorized, logout
-    if (response.status === 401) {
-      logout();
-      throw new Error("Session expired. Please login again.");
-    }
-    
-    return response;
-  }, [getAuthHeaders, logout]);
+  // apiFetch reports a rejected token here, whichever page made the request
+  useEffect(() => {
+    window.addEventListener("session-expired", logout);
+    return () => window.removeEventListener("session-expired", logout);
+  }, [logout]);
 
   // Check if user has existing brand_dna data
   const checkUserStatus = useCallback(async () => {
     if (!token) return null;
     
     try {
-      const response = await authFetch(`${API_BASE}/api/v1/onboarding/user-status`);
+      const response = await apiFetch("/api/v1/onboarding/user-status");
       if (!response.ok) {
         throw new Error("Failed to check user status");
       }
@@ -88,7 +64,7 @@ export function AuthProvider({ children }) {
       console.error("Error checking user status:", error);
       return null;
     }
-  }, [token, authFetch]);
+  }, [token]);
 
   const value = {
     token,
@@ -97,8 +73,6 @@ export function AuthProvider({ children }) {
     isLoading,
     login,
     logout,
-    getAuthHeaders,
-    authFetch,
     checkUserStatus
   };
 

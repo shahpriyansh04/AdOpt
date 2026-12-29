@@ -1,66 +1,56 @@
 @import "tailwindcss";
-@import "tw-animate-css";
-
-@custom-variant dark (&:is(.dark *));
 
 /* ═══════════════════════════════════════════════════════════════════════════
-   AdOpt Design System — "Dusk & Ember"
-   
-   Core Aesthetic: Deep indigo nights with warm amber ember accents
-   Typography: Serif (Libre Baskerville) for headings, Sans (Outfit) for UI
+   AdOpt design tokens: quiet grey page, dark ink, square corners. The only
+   other colour is --band, taken from the signed-in brand (lib/brandColor.js).
    ═══════════════════════════════════════════════════════════════════════════ */
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-serif: var(--font-libre);
-  --font-sans: var(--font-outfit);
-  --radius-sm: 8px;
-  --radius-md: 12px;
-  --radius-lg: 16px;
-  --radius-xl: 20px;
-  --radius-2xl: 24px;
-  --radius-full: 9999px;
+  --color-paper: var(--paper);
+  --color-surface: var(--surface);
+  --color-rail: var(--rail);
+  --color-raised: var(--raised);
+  --color-ink: var(--ink);
+  --color-ink-soft: var(--ink-soft);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-solid: var(--solid);
+  --color-solid-hover: var(--solid-hover);
+  --color-on-solid: var(--on-solid);
+  --color-hover: var(--hover);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+  --color-band: var(--band);
+  --color-band-tint: var(--band-tint);
+  --color-band-ink: var(--band-ink);
+  --font-sans: var(--font-ui);
 }
 
 :root {
-  /* Dusk & Ember Base - Deep Indigo */
-  --background: #0f0d15;
-  --background-elevated: #171520;
-  --foreground: #faf6f1;
-  
-  /* Card & Surface */
-  --card: #1c1924;
-  --card-foreground: #faf6f1;
-  
-  /* Primary - Warm Amber/Copper */
-  --primary: #e8a87c;
-  --primary-hover: #f0b88a;
-  --primary-foreground: #0f0d15;
-  
-  /* Secondary - Soft Lavender */
-  --secondary: #252230;
-  --secondary-foreground: #faf6f1;
-  
-  /* Muted */
-  --muted: #252230;
-  --muted-foreground: rgba(250, 246, 241, 0.5);
-  
-  /* Accent - Coral */
-  --accent: #f5b9a8;
-  --accent-secondary: #c7b8ea;
-  
-  /* Border & Input */
-  --border: rgba(250, 246, 241, 0.08);
-  --input: rgba(250, 246, 241, 0.05);
-  --ring: rgba(232, 168, 124, 0.4);
-  
-  /* Destructive */
-  --destructive: #ef6b6b;
-  
-  /* Glow Effects */
-  --glow-primary: 0 0 40px rgba(232, 168, 124, 0.25);
-  --glow-soft: 0 0 60px rgba(232, 168, 124, 0.15);
+  --font-ui: var(--font-schibsted), var(--font-schibsted-ext), system-ui, sans-serif;
+
+  --paper: #edeeec;
+  --surface: #f5f6f4;
+  --rail: #e5e7e3;
+  --raised: #fbfcfa;
+  --ink: #252b26;
+  --ink-soft: #566058;
+  --line: #cdd1ca;
+  --line-strong: #7f897d;
+  --solid: #2c342e;
+  --solid-hover: #3d483f;
+  --on-solid: #f4f5f3;
+  --hover: rgba(37, 43, 38, 0.07);
+  --danger: #8f3325;
+  --danger-soft: #f2e4df;
+  --success: #2f5d3c;
+  --success-soft: #e0eadf;
+  --selection: #c9cfc4;
+  --band: #aeb3ab;
+  --band-tint: #cacdc9;
+  --band-ink: #1e241f;
 }
 
 /* ═══════════════════════════════════════════════════════════════════════════
@@ -69,128 +59,107 @@
 
 @layer base {
   * {
-    border-color: var(--border);
+    border-color: var(--line);
     box-sizing: border-box;
   }
-  
-  html {
-    scroll-behavior: smooth;
-  }
-  
+
   body {
-    background: var(--background);
-    color: var(--foreground);
+    background: var(--surface);
+    color: var(--ink);
     min-height: 100vh;
-    font-family: var(--font-outfit), system-ui, sans-serif;
+    font-family: var(--font-ui);
+    line-height: 1.45;
     -webkit-font-smoothing: antialiased;
   }
-  
+
   h1, h2, h3, h4, h5, h6 {
-    font-family: var(--font-libre), Georgia, serif;
-    font-weight: 400;
-    letter-spacing: -0.01em;
+    letter-spacing: -0.012em;
+    text-wrap: balance;
+  }
+
+  button:not(:disabled), [role="button"], select {
+    cursor: pointer;
   }
 }
 
 /* ═══════════════════════════════════════════════════════════════════════════
-   Animations
+   Range input
    ═══════════════════════════════════════════════════════════════════════════ */
 
-@keyframes float {
-  0%, 100% {
-    transform: translateY(0px);
-  }
-  50% {
-    transform: translateY(-10px);
-  }
+.slider {
+  display: block;
+  width: 100%;
+  height: 28px;
+  margin-top: 4px;
+  appearance: none;
+  background: linear-gradient(to right, var(--ink) var(--filled), var(--line-strong) var(--filled)) center / 100% 2px no-repeat;
+  cursor: pointer;
 }
 
-@keyframes glow-pulse {
-  0%, 100% {
-    opacity: 0.5;
-    filter: blur(40px);
-  }
-  50% {
-    opacity: 0.8;
-    filter: blur(50px);
-  }
+.slider::-webkit-slider-thumb {
+  appearance: none;
+  width: 14px;
+  height: 22px;
+  background: var(--ink);
 }
 
-@keyframes fade-in {
-  from {
-    opacity: 0;
-    transform: translateY(10px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-@keyframes scale-in {
-  from {
-    opacity: 0;
-    transform: scale(0.95);
-  }
-  to {
-    opacity: 1;
-    transform: scale(1);
-  }
-}
-
-@keyframes shimmer {
-  0% {
-    background-position: -200% center;
-  }
-  100% {
-    background-position: 200% center;
-  }
-}
-
-.animate-float {
-  animation: float 4s ease-in-out infinite;
-}
-
-.animate-glow-pulse {
-  animation: glow-pulse 3s ease-in-out infinite;
-}
-
-.animate-fade-in {
-  animation: fade-in 0.5s ease-out forwards;
-}
-
-.animate-scale-in {
-  animation: scale-in 0.3s ease-out forwards;
+.slider::-moz-range-thumb {
+  width: 14px;
+  height: 22px;
+  border: 0;
+  border-radius: 0;
+  background: var(--ink);
 }
 
 /* ═══════════════════════════════════════════════════════════════════════════
-   Scrollbar & Selection
+   Dialogs
    ═══════════════════════════════════════════════════════════════════════════ */
 
-::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
+.animate-overlay {
+  animation: overlay-in 0.2s ease-out;
 }
 
-::-webkit-scrollbar-track {
-  background: rgba(250, 246, 241, 0.02);
+.animate-dialog {
+  animation: dialog-in 0.25s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-::-webkit-scrollbar-thumb {
-  background: rgba(250, 246, 241, 0.1);
-  border-radius: 3px;
+@keyframes overlay-in {
+  from {
+    opacity: 0;
+  }
 }
 
-::-webkit-scrollbar-thumb:hover {
-  background: rgba(250, 246, 241, 0.15);
+@keyframes dialog-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   Scrollbar, selection, focus, motion
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--line-strong) transparent;
 }
 
 ::selection {
-  background: rgba(232, 168, 124, 0.3);
-  color: #fff;
+  background: var(--selection);
+  color: var(--ink);
 }
 
 :focus-visible {
-  outline: 2px solid rgba(232, 168, 124, 0.5);
+  outline: 2px solid var(--ink);
   outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

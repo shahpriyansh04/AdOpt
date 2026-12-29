@@ -2,17 +2,31 @@
 
 import { useState, useEffect } from "react";
 import { useRouter, useParams, useSearchParams } from "next/navigation";
+import PictureAd from "@/components/ad/PictureAd";
+import SearchAd from "@/components/ad/SearchAd";
 import Button from "@/components/ui/Button";
-import Pill from "@/components/ui/Pill";
-import Input from "@/components/ui/Input";
+import DemoBadge from "@/components/ui/DemoBadge";
+import Modal from "@/components/ui/Modal";
+import Notice from "@/components/ui/Notice";
+import { Band } from "@/components/ui/Page";
+import { useBrand } from "@/contexts/BrandContext";
+import { useDraft } from "@/lib/useDraft";
+import { apiFetch } from "@/lib/api";
+import Input, { fieldStyle, labelStyle } from "@/components/ui/Input";
 import Slider from "@/components/ui/Slider";
 import { Accordion, AccordionItem } from "@/components/ui/Accordion";
 import { Wand2, Undo2, Redo2, Save, X, Loader2, Coins } from "lucide-react";
 
-const API_BASE = process.env.NEXT_PUBLIC_API_BASE || "http://localhost:4000";
+// Preview widths: as large as the window allows, up to these
+const PREVIEW_WIDTHS = {
+  "1:1": "min(500px, 100dvh - 230px)",
+  "9:16": "min(400px, (100dvh - 200px) * 9 / 16)",
+  "1.91:1": "700px",
+};
 
 export default function EditorPage() {
   const router = useRouter();
+  const brand = useBrand();
   const params = useParams();
   const searchParams = useSearchParams();
   const creativeId = params.id;
@@ -22,23 +36,20 @@ export default function EditorPage() {
   const [error, setError] = useState(null);
   const [creative, setCreative] = useState(null);
 
-  const [headline, setHeadline] = useState("");
-  const [description, setDescription] = useState("");
-  const [cta, setCta] = useState("");
-  const [fontSize, setFontSize] = useState(32);
-  const [imageVisible, setImageVisible] = useState(true);
-  const [headerVisible, setHeaderVisible] = useState(true);
-  const [descVisible, setDescVisible] = useState(true);
-  const [ctaVisible, setCtaVisible] = useState(true);
+  // Everything the user can edit, with undo and redo
+  const { draft, setDraft, edit, undo, redo, canUndo, canRedo } = useDraft();
+  const { headline, description, cta, fontSize, brightness, imageVisible, headerVisible, descVisible, ctaVisible } = draft || {};
+
   const [version, setVersion] = useState(1);
   const [showImageModal, setShowImageModal] = useState(false);
   const [imagePrompt, setImagePrompt] = useState("");
   const [replacingImage, setReplacingImage] = useState(false);
   const [saving, setSaving] = useState(false);
   const [showSavedToast, setShowSavedToast] = useState(false);
+  const [actionError, setActionError] = useState(null);
 
   const openReplaceImageModal = () => {
-    setImagePrompt((prev) => prev || "");
+    setActionError(null);
     setShowImageModal(true);
   };
 
@@ -52,15 +63,12 @@ export default function EditorPage() {
     }
 
     setReplacingImage(true);
+    setActionError(null);
     try {
-      const res = await fetch(
-        `${API_BASE}/api/v1/campaigns/${campaignId}/creatives/${creativeId}/image`,
+      const res = await apiFetch(
+        `/api/v1/campaigns/${campaignId}/creatives/${creativeId}/image`,
         {
           method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${token}`,
-          },
           body: JSON.stringify({
             prompt: imagePrompt || null,
           }),
@@ -81,15 +89,15 @@ export default function EditorPage() {
         setCreative((prev) => ({
           ...prev,
           imageUrl: data.creative.imageUrl,
+          isDemo: data.creative.isDemo,
         }));
         setVersion((v) => v + 1);
-        setImageVisible(true);
+        setDraft((current) => ({ ...current, imageVisible: true }));
       }
 
       setShowImageModal(false);
     } catch (err) {
-      console.error("Replace image error:", err);
-      setError(err.message || "Failed to regenerate image");
+      setActionError(err.message || "Failed to regenerate image");
     } finally {
       setReplacingImage(false);
     }
@@ -111,9 +119,7 @@ export default function EditorPage() {
       }
 
       try {
-        const res = await fetch(`${API_BASE}/api/v1/campaigns/${campaignId}/creatives/${creativeId}`, {
-          headers: { Authorization: `Bearer ${token}` },
-        });
+        const res = await apiFetch(`/api/v1/campaigns/${campaignId}/creatives/${creativeId}`);
 
         if (!res.ok) {
           if (res.status === 404) {
@@ -126,32 +132,17 @@ export default function EditorPage() {
         const creativeData = data.creative;
         setCreative(creativeData);
 
-        // Initialize form fields
-        setHeadline(creativeData.headline || "");
-        setDescription(creativeData.description || "");
-        setCta(creativeData.ctaText || "");
-
-        // Initialize visibility from backend (fallback to true if not provided)
-        setImageVisible(
-          typeof creativeData.imageVisible === "boolean"
-            ? creativeData.imageVisible
-            : true
-        );
-        setHeaderVisible(
-          typeof creativeData.headerVisible === "boolean"
-            ? creativeData.headerVisible
-            : true
-        );
-        setDescVisible(
-          typeof creativeData.descriptionVisible === "boolean"
-            ? creativeData.descriptionVisible
-            : true
-        );
-        setCtaVisible(
-          typeof creativeData.ctaVisible === "boolean"
-            ? creativeData.ctaVisible
-            : Boolean(creativeData.ctaText)
-        );
+        setDraft({
+          headline: creativeData.headline || "",
+          description: creativeData.description || "",
+          cta: creativeData.ctaText || "",
+          fontSize: creativeData.fontSize || 32,
+          brightness: creativeData.brightness,
+          imageVisible: creativeData.imageVisible,
+          headerVisible: creativeData.headerVisible,
+          descVisible: creativeData.descriptionVisible,
+          ctaVisible: creativeData.ctaVisible,
+        });
       } catch (err) {
         console.error("Error fetching creative:", err);
         setError(err.message);
@@ -161,7 +152,7 @@ export default function EditorPage() {
     };
 
     fetchCreative();
-  }, [creativeId, campaignId, router]);
+  }, [creativeId, campaignId, router, setDraft]);
 
   const handleSave = async () => {
     if (!campaignId || !creativeId) return;
@@ -173,17 +164,13 @@ export default function EditorPage() {
     }
 
     setSaving(true);
-    setError(null);
+    setActionError(null);
 
     try {
-      const res = await fetch(
-        `${API_BASE}/api/v1/campaigns/${campaignId}/creatives/${creativeId}`,
+      const res = await apiFetch(
+        `/api/v1/campaigns/${campaignId}/creatives/${creativeId}`,
         {
           method: "PATCH",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${token}`,
-          },
           body: JSON.stringify({
             headline,
             description,
@@ -193,6 +180,8 @@ export default function EditorPage() {
             headerVisible,
             descriptionVisible: descVisible,
             ctaVisible,
+            brightness,
+            fontSize,
           }),
         }
       );
@@ -204,31 +193,8 @@ export default function EditorPage() {
 
       const data = await res.json();
       if (data.creative) {
-        const updated = data.creative;
-        setCreative(updated);
+        setCreative(data.creative);
         setVersion((v) => v + 1);
-
-        // Sync visibility state from backend response
-        setImageVisible(
-          typeof updated.imageVisible === "boolean"
-            ? updated.imageVisible
-            : imageVisible
-        );
-        setHeaderVisible(
-          typeof updated.headerVisible === "boolean"
-            ? updated.headerVisible
-            : headerVisible
-        );
-        setDescVisible(
-          typeof updated.descriptionVisible === "boolean"
-            ? updated.descriptionVisible
-            : descVisible
-        );
-        setCtaVisible(
-          typeof updated.ctaVisible === "boolean"
-            ? updated.ctaVisible
-            : ctaVisible
-        );
 
         // Show "saved" toast briefly
         setShowSavedToast(true);
@@ -237,172 +203,81 @@ export default function EditorPage() {
         }, 2000);
       }
     } catch (err) {
-      console.error("Save creative error:", err);
-      setError(err.message || "Failed to save creative");
+      setActionError(err.message || "Failed to save creative");
     } finally {
       setSaving(false);
     }
   };
 
+  // Long headlines get a smaller size, so the copy leaves room for the image
   const handleFixLayout = () => {
-    setFontSize(28);
+    edit({ fontSize: headline.length > 32 ? 24 : 28 });
   };
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-[#0f0d15] flex items-center justify-center">
-        <Loader2 className="w-8 h-8 text-[#e8a87c] animate-spin" />
+      <div role="status" aria-label="Loading creative" className="min-h-screen flex items-center justify-center">
+        <Loader2 className="w-8 h-8 animate-spin" strokeWidth={1.4} />
       </div>
     );
   }
 
-  if (error || !creative) {
+  if (error || !creative || !draft) {
     return (
-      <div className="min-h-screen bg-[#0f0d15] flex items-center justify-center">
-        <div className="text-center">
-          <p className="text-white/60 mb-4">{error || "Creative not found"}</p>
-          <Button variant="outline" onClick={() => router.back()}>
-            Go Back
-          </Button>
-        </div>
+      <div className="min-h-screen px-6 flex flex-col items-center justify-center text-center">
+        <p role="alert" className="text-xl font-medium mb-6">{error || "Creative not found"}</p>
+        <Button variant="outline" onClick={() => router.back()}>
+          Go Back
+        </Button>
       </div>
     );
   }
 
   const isSearchAd = creative.adType === "google_search";
-  const imageUrl = creative.imageUrl || null;
-
-  // Calculate appropriate width based on aspect ratio
-  const getPreviewWidth = () => {
-    if (isSearchAd) return "w-[600px]";
-    if (creative.aspectRatio === "1:1") return "w-[500px]"; // Square - Instagram Feed
-    if (creative.aspectRatio === "9:16") return "w-[400px]"; // Vertical - Instagram Story/Reels
-    if (creative.aspectRatio === "1.91:1") return "w-[700px]"; // Wide - Google Display
-    return "w-[500px]"; // Default
-  };
+  const preview = { ...creative, headline, description, ctaText: cta, fontSize, brightness, imageVisible, headerVisible, descriptionVisible: descVisible, ctaVisible };
 
   return (
-    <div className="min-h-screen bg-[#0f0d15] flex relative">
-      {/* Saved Toast */}
+    <div className="min-h-dvh lg:h-dvh flex flex-col lg:flex-row">
       {showSavedToast && (
-        <div className="fixed top-6 right-6 z-50 px-4 py-2 rounded-xl bg-emerald-500/90 text-sm text-white shadow-lg border border-emerald-300/50">
-          Changes saved successfully
-        </div>
+        <Notice tone="success" className="fixed top-4 right-4 z-50 max-w-sm shadow-[0_12px_30px_rgba(30,36,31,0.18)]">Changes saved successfully</Notice>
       )}
+      {actionError && !showImageModal && (
+        <Notice className="fixed top-4 right-4 z-50 max-w-sm shadow-[0_12px_30px_rgba(30,36,31,0.18)]">{actionError}</Notice>
+      )}
+
       {/* Left Panel - Preview */}
-      <div className="flex-1 flex items-center justify-center p-8 bg-[#0a0812] relative">
-        <div className="relative">
-          {/* Version History Pill */}
-          <div className="absolute -top-14 left-1/2 -translate-x-1/2">
-            <Pill color="filled">Version {version}</Pill>
+      <main className="flex-1 min-w-0 flex flex-col lg:overflow-y-auto">
+        <Band className="gap-x-6">
+          {brand.name && <span className="font-semibold">{brand.name}</span>}
+          <span>Version {version}</span>
+          {creative.isDemo && <DemoBadge>Demo content</DemoBadge>}
+        </Band>
+        <div className="flex-1 flex flex-col items-center justify-center gap-7 px-5 md:px-10 py-8">
+          <div className="w-full" style={{ maxWidth: isSearchAd ? 600 : `max(260px, ${PREVIEW_WIDTHS[creative.aspectRatio] || "500px"})` }}>
+            {isSearchAd ? <SearchAd creative={preview} /> : <PictureAd creative={preview} />}
           </div>
-
-          {/* Phone Preview */}
-          <div
-            className={`relative ${getPreviewWidth()} rounded-3xl overflow-hidden bg-[#171520] shadow-2xl`}
-            style={{
-              aspectRatio: isSearchAd ? "auto" : creative.aspectRatio === "1:1" ? "1/1" : creative.aspectRatio === "9:16" ? "9/16" : creative.aspectRatio === "1.91:1" ? "1.91/1" : "9/16",
-              boxShadow: "0 25px 80px rgba(0, 0, 0, 0.6)",
-              minHeight: isSearchAd ? "300px" : "auto"
-            }}
-          >
-            {/* Image */}
-            {imageVisible && imageUrl && !isSearchAd && (
-              <div
-                className="absolute inset-0 transition-opacity"
-                style={{
-                  backgroundImage: `url(${imageUrl})`,
-                  backgroundSize: "cover",
-                  backgroundPosition: "center",
-                  backgroundRepeat: "no-repeat",
-                  width: "100%",
-                  height: "100%"
-                }}
-              />
-            )}
-
-            {/* Gradient Overlay */}
-            {!isSearchAd && (
-              <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/40 to-transparent" />
-            )}
-
-            {/* Content */}
-            <div className={`absolute bottom-0 left-0 right-0 p-6 ${isSearchAd ? "bg-white text-gray-900" : ""
-              }`}>
-              {isSearchAd ? (
-                <div className="space-y-2">
-                  <div className="text-xs text-green-600 font-medium">Ad · example.com</div>
-                  {headerVisible && headline && (
-                    <h3 className="text-lg font-medium text-blue-600 hover:underline cursor-pointer">
-                      {headline}
-                    </h3>
-                  )}
-                  {creative.extraHeadlines && creative.extraHeadlines.length > 0 && headerVisible && (
-                    creative.extraHeadlines.map((h, i) => (
-                      <p key={i} className="text-base text-blue-600">{h}</p>
-                    ))
-                  )}
-                  {descVisible && description && (
-                    <p className="text-sm text-gray-600 mt-2">
-                      {description}
-                    </p>
-                  )}
-                  {creative.extraDescriptions && creative.extraDescriptions.length > 0 && descVisible && (
-                    creative.extraDescriptions.map((d, i) => (
-                      <p key={i} className="text-sm text-gray-600">{d}</p>
-                    ))
-                  )}
-                </div>
-              ) : (
-                <>
-                  {headerVisible && headline && (
-                    <h2
-                      className="font-serif text-white mb-2"
-                      style={{ fontSize: `${fontSize}px`, lineHeight: 1.2 }}
-                    >
-                      {headline}
-                    </h2>
-                  )}
-                  {descVisible && description && (
-                    <p className="text-sm text-white/70 mb-4">{description}</p>
-                  )}
-                  {ctaVisible && cta && (
-                    <button className="inline-flex items-center justify-center py-2 px-4 rounded-full bg-gradient-to-r from-[#c47f50] to-[#e8a87c] text-[#0f0d15] text-sm font-semibold">
-                      {cta}
-                    </button>
-                  )}
-                </>
-              )}
-            </div>
-          </div>
-
-          {/* Fix Layout Button */}
-          <div className="absolute -bottom-16 left-1/2 -translate-x-1/2">
-            <Button variant="magic" onClick={handleFixLayout}>
-              <Wand2 className="w-4 h-4" />
-              <span>Fix Layout</span>
-            </Button>
-          </div>
+          <Button variant="outline" onClick={handleFixLayout}>
+            <Wand2 className="w-[18px] h-[18px]" strokeWidth={1.6} />
+            <span>Fix Layout</span>
+          </Button>
         </div>
-      </div>
+      </main>
 
       {/* Right Panel - Controls */}
-      <div className="w-96 bg-[#171520] border-l border-white/5 flex flex-col">
-        {/* Header */}
-        <div className="p-6 border-b border-white/5 flex items-center justify-between">
-          <h2 className="text-xl font-serif text-white/90">Edit Creative</h2>
-          <div className="flex items-center gap-1">
-            <button className="p-2 rounded-lg hover:bg-white/5 text-white/60 hover:text-white transition-colors">
-              <Undo2 className="w-4 h-4" />
+      <aside className="lg:w-96 shrink-0 flex flex-col bg-rail">
+        <div className="pl-6 pr-3 min-h-[68px] flex items-center justify-between border-b border-line">
+          <h1 className="text-xl font-medium tracking-[-0.015em]">Edit Creative</h1>
+          <div className="flex items-center">
+            <button onClick={undo} disabled={!canUndo} aria-label="Undo" className="p-3 hover:bg-hover transition-colors disabled:opacity-35">
+              <Undo2 className="w-[18px] h-[18px]" strokeWidth={1.6} />
             </button>
-            <button className="p-2 rounded-lg hover:bg-white/5 text-white/60 hover:text-white transition-colors">
-              <Redo2 className="w-4 h-4" />
+            <button onClick={redo} disabled={!canRedo} aria-label="Redo" className="p-3 hover:bg-hover transition-colors disabled:opacity-35">
+              <Redo2 className="w-[18px] h-[18px]" strokeWidth={1.6} />
             </button>
           </div>
         </div>
 
-        {/* Controls */}
-        <div className="flex-1 overflow-y-auto p-6">
+        <div className="flex-1 lg:overflow-y-auto">
           <Accordion>
             {!isSearchAd && (
               <AccordionItem
@@ -410,9 +285,9 @@ export default function EditorPage() {
                 defaultOpen
                 showVisibilityToggle
                 isVisible={imageVisible}
-                onVisibilityChange={setImageVisible}
+                onVisibilityChange={(imageVisible) => edit({ imageVisible })}
               >
-                <div className="space-y-4">
+                <div className="space-y-5">
                   <Button variant="outline" className="w-full" onClick={openReplaceImageModal}>
                     Replace Image
                   </Button>
@@ -420,8 +295,8 @@ export default function EditorPage() {
                     label="Brightness"
                     min={0}
                     max={100}
-                    value={50}
-                    onChange={() => { }}
+                    value={brightness}
+                    onChange={(e) => edit({ brightness: Number(e.target.value) })}
                   />
                 </div>
               </AccordionItem>
@@ -432,20 +307,20 @@ export default function EditorPage() {
               defaultOpen
               showVisibilityToggle
               isVisible={headerVisible}
-              onVisibilityChange={setHeaderVisible}
+              onVisibilityChange={(headerVisible) => edit({ headerVisible })}
             >
-              <div className="space-y-4">
+              <div className="space-y-5">
                 <Input
                   label="Headline"
                   value={headline}
-                  onChange={(e) => setHeadline(e.target.value)}
+                  onChange={(e) => edit({ headline: e.target.value })}
                 />
                 <Slider
                   label="Font Size"
                   min={16}
                   max={48}
                   value={fontSize}
-                  onChange={(e) => setFontSize(Number(e.target.value))}
+                  onChange={(e) => edit({ fontSize: Number(e.target.value) })}
                 />
               </div>
             </AccordionItem>
@@ -454,16 +329,15 @@ export default function EditorPage() {
               title="Description"
               showVisibilityToggle
               isVisible={descVisible}
-              onVisibilityChange={setDescVisible}
+              onVisibilityChange={(descVisible) => edit({ descVisible })}
             >
-              <div className="space-y-4">
-                <textarea
-                  value={description}
-                  onChange={(e) => setDescription(e.target.value)}
-                  className="w-full py-4 px-5 rounded-2xl bg-[rgba(250,246,241,0.03)] border border-[rgba(250,246,241,0.08)] text-[#faf6f1] text-base placeholder:text-white/35 min-h-24 resize-none transition-all duration-300 focus:outline-none focus:border-[rgba(232,168,124,0.4)]"
-                  placeholder="Enter description..."
-                />
-              </div>
+              <textarea
+                aria-label="Description text"
+                value={description}
+                onChange={(e) => edit({ description: e.target.value })}
+                className={`${fieldStyle} block py-3 min-h-28 resize-none`}
+                placeholder="Enter description..."
+              />
             </AccordionItem>
 
             <AccordionItem
@@ -471,118 +345,87 @@ export default function EditorPage() {
               defaultOpen
               showVisibilityToggle
               isVisible={ctaVisible}
-              onVisibilityChange={setCtaVisible}
+              onVisibilityChange={(ctaVisible) => edit({ ctaVisible })}
             >
-              <div className="space-y-4">
-                <Input
-                  label="Button Text"
-                  value={cta}
-                  onChange={(e) => setCta(e.target.value)}
-                />
-              </div>
+              <Input
+                label="Button Text"
+                value={cta}
+                onChange={(e) => edit({ cta: e.target.value })}
+              />
             </AccordionItem>
           </Accordion>
         </div>
 
         {/* Footer Actions */}
-        <div className="p-6 border-t border-white/5 flex gap-3">
+        <div className="sticky bottom-0 px-6 py-4 bg-rail border-t border-line flex gap-3">
           <Button variant="outline" onClick={() => router.back()} className="flex-1">
-            <X className="w-4 h-4" />
+            <X className="w-[18px] h-[18px]" strokeWidth={1.6} />
             <span>Cancel</span>
           </Button>
-          <Button
-            variant="primary"
-            onClick={handleSave}
-            className="flex-1"
-            disabled={saving}
-          >
+          <Button onClick={handleSave} className="flex-1" disabled={saving}>
             {saving ? (
               <>
-                <Loader2 className="w-4 h-4 animate-spin" />
+                <Loader2 className="w-[18px] h-[18px] animate-spin" />
                 <span>Saving...</span>
               </>
             ) : (
               <>
-                <Save className="w-4 h-4" />
+                <Save className="w-[18px] h-[18px]" strokeWidth={1.6} />
                 <span>Save</span>
               </>
             )}
           </Button>
         </div>
-      </div>
+      </aside>
 
       {/* Replace Image Modal */}
-      {showImageModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-6">
-          <div
-            className="absolute inset-0 bg-black/60 backdrop-blur-sm"
-            onClick={replacingImage ? undefined : () => setShowImageModal(false)}
+      <Modal
+        isOpen={showImageModal}
+        onClose={() => setShowImageModal(false)}
+        busy={replacingImage}
+        title="Regenerate image"
+        description="Update the visual while keeping the same copy. Costs 1 credit."
+        className="max-w-lg"
+      >
+        <label>
+          <span className={labelStyle}>Image prompt (optional)</span>
+          <textarea
+            aria-label="Image prompt"
+            value={imagePrompt}
+            onChange={(e) => setImagePrompt(e.target.value)}
+            placeholder="Describe how you want this ad image to look..."
+            className={`${fieldStyle} block py-3 min-h-28 resize-none`}
           />
-          <div className="relative bg-[#171520] rounded-3xl max-w-md w-full shadow-2xl border border-white/10">
-            <div className="flex items-center justify-between px-5 py-4 border-b border-white/5">
-              <div>
-                <h3 className="text-sm font-medium text-white">Regenerate image</h3>
-                <p className="text-xs text-white/50 mt-1">
-                  Update the visual while keeping the same copy. Costs 1 credit.
-                </p>
-              </div>
-              <button
-                onClick={() => setShowImageModal(false)}
-                disabled={replacingImage}
-                className="p-1.5 rounded-lg hover:bg-white/5 text-white/60 hover:text-white disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-            <div className="px-5 py-4 space-y-3">
-              <label className="text-xs font-medium text-white/80">
-                Image prompt (optional)
-              </label>
-              <textarea
-                value={imagePrompt}
-                onChange={(e) => setImagePrompt(e.target.value)}
-                placeholder="Describe how you want this ad image to look..."
-                className="w-full py-2.5 px-3 rounded-2xl bg-[rgba(6,5,15,0.9)] border border-[rgba(250,246,241,0.12)] text-[#faf6f1] text-xs placeholder:text-white/30 min-h-[80px] resize-none transition-all duration-300 focus:outline-none focus:border-[rgba(232,168,124,0.55)] focus:shadow-[0_0_0_1px_rgba(232,168,124,0.25)]"
-              />
-              <p className="text-[11px] text-white/45">
-                Leave blank to let your brand DNA and campaign context drive the image automatically.
-              </p>
-            </div>
-            <div className="px-5 py-4 border-t border-white/5 flex items-center justify-between">
-              <div className="flex items-center gap-1.5 text-[11px] text-white/50">
-                <Coins className="w-3 h-3 text-[#e8a87c]" />
-                <span>Uses 1 credit</span>
-              </div>
-              <div className="flex gap-2">
-                <Button
-                  variant="outline"
-                  onClick={() => setShowImageModal(false)}
-                  disabled={replacingImage}
-                >
-                  Cancel
-                </Button>
-                <Button
-                  variant="primary"
-                  onClick={handleReplaceImage}
-                  disabled={replacingImage}
-                >
-                  {replacingImage ? (
-                    <>
-                      <Loader2 className="w-4 h-4 animate-spin" />
-                      <span>Generating</span>
-                    </>
-                  ) : (
-                    <>
-                      <Wand2 className="w-4 h-4" />
-                      <span>Generate</span>
-                    </>
-                  )}
-                </Button>
-              </div>
-            </div>
+        </label>
+        <p className="mt-2 text-sm text-ink-soft">
+          Leave blank to let your brand DNA and campaign context drive the image automatically.
+        </p>
+        {actionError && <Notice className="mt-4">{actionError}</Notice>}
+        <div className="mt-7 flex flex-wrap items-center justify-between gap-4">
+          <span className="flex items-center gap-2 text-sm text-ink-soft">
+            <Coins className="w-4 h-4" strokeWidth={1.6} />
+            Uses 1 credit
+          </span>
+          <div className="flex gap-3">
+            <Button variant="outline" onClick={() => setShowImageModal(false)} disabled={replacingImage}>
+              Cancel
+            </Button>
+            <Button onClick={handleReplaceImage} disabled={replacingImage}>
+              {replacingImage ? (
+                <>
+                  <Loader2 className="w-[18px] h-[18px] animate-spin" />
+                  <span>Generating</span>
+                </>
+              ) : (
+                <>
+                  <Wand2 className="w-[18px] h-[18px]" strokeWidth={1.6} />
+                  <span>Generate</span>
+                </>
+              )}
+            </Button>
           </div>
         </div>
-      )}
+      </Modal>
     </div>
   );
 }

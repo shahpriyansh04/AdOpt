@@ -1,7 +1,9 @@
+import { randomUUID } from "node:crypto";
 import { Router } from "express";
 import { requireAuth } from "../middleware/auth.js";
 import { getDb } from "../lib/db.js";
 import {
+  addCredits,
   getUserCredits,
   getCreditHistory,
 } from "../services/credits.js";
@@ -12,19 +14,33 @@ const DODO_API_BASE = process.env.DODO_ENVIRONMENT === "live_mode"
   ? "https://live.dodopayments.com"
   : "https://test.dodopayments.com";
 
+/**
+ * "live": Dodo is configured. "demo": simulated checkout that gives free credits,
+ * only with an explicit flag and never next to a real Dodo key. Otherwise "off".
+ */
+function paymentsMode() {
+  if (process.env.DODO_API_KEY) return "live";
+  return process.env.ENABLE_DEMO_PAYMENTS === "true" ? "demo" : "off";
+}
+
+const DEMO_PACKAGES = [
+  { id: "demo_starter", name: "Starter", description: "Try a first campaign", credits: 10, price: 900 },
+  { id: "demo_growth", name: "Growth", description: "For a month of campaigns", credits: 50, price: 3900, popular: true },
+  { id: "demo_studio", name: "Studio", description: "For teams and agencies", credits: 150, price: 9900 },
+].map((p) => ({ popular: false, currency: "USD", priceDisplay: formatPrice(p.price, "USD"), ...p }));
+
 // Cache for products (refresh every 5 minutes)
 let productsCache = null;
 let productsCacheTime = 0;
-const CACHE_TTL = 1 * 60 * 1000; // 5 minutes
+const CACHE_TTL = 5 * 60 * 1000;
 
 /**
  * Fetch products from Dodo Payments API
  */
 async function fetchDodoProducts() {
-  // Return cached if valid
-  // if (productsCache && Date.now() - productsCacheTime < CACHE_TTL) {
-  //   return productsCache;
-  // }
+  if (productsCache && Date.now() - productsCacheTime < CACHE_TTL) {
+    return productsCache;
+  }
 
   try {
     const response = await fetch(`${DODO_API_BASE}/products`, {
@@ -35,13 +51,11 @@ async function fetchDodoProducts() {
 
     if (!response.ok) {
       console.error("Failed to fetch Dodo products:", response.status);
-      return productsCache || []; // Return stale cache if available
+      if (productsCache) return productsCache; // Return stale cache if available
+      throw new Error("Dodo products request failed");
     }
 
     const data = await response.json();
-
-    // Debug: log raw response
-    console.log("Dodo products raw response:", JSON.stringify(data, null, 2));
 
     // Transform Dodo products to our format
     // Dodo returns { items: [...] } with price as direct integer
@@ -66,7 +80,8 @@ async function fetchDodoProducts() {
     return products;
   } catch (error) {
     console.error("Error fetching Dodo products:", error);
-    return productsCache || [];
+    if (productsCache) return productsCache;
+    throw error;
   }
 }
 
@@ -129,11 +144,12 @@ function formatPrice(amount, currency = "USD") {
  */
 router.get("/packages", async (req, res) => {
   try {
-    const packages = await fetchDodoProducts();
-    res.json({ packages });
+    const mode = paymentsMode();
+    const packages = mode === "live" ? await fetchDodoProducts() : mode === "demo" ? DEMO_PACKAGES : [];
+    res.json({ packages, mode });
   } catch (error) {
     console.error("Error getting packages:", error);
-    res.status(500).json({ error: "Failed to fetch packages" });
+    res.status(502).json({ error: "Credit packages could not be loaded. Please try again later." });
   }
 });
 
@@ -162,8 +178,17 @@ router.post("/checkout", requireAuth, async (req, res) => {
     return res.status(400).json({ error: "productId is required" });
   }
 
+  if (paymentsMode() !== "live") {
+    return res.status(503).json({ error: "Payments are not set up on this server." });
+  }
+
   // Fetch products to get credits info
-  const packages = await fetchDodoProducts();
+  let packages;
+  try {
+    packages = await fetchDodoProducts();
+  } catch {
+    return res.status(502).json({ error: "The payment provider is not responding. Please try again later." });
+  }
   const pkg = packages.find(p => p.id === productId);
 
   if (!pkg) {
@@ -177,7 +202,7 @@ router.post("/checkout", requireAuth, async (req, res) => {
     return res.status(404).json({ error: "User not found" });
   }
 
-  const frontendUrl = process.env.CORS_ORIGIN?.split(",")[0] || "http://localhost:3000";
+  const frontendUrl = process.env.FRONTEND_URL || process.env.CORS_ORIGIN?.split(",")[0].trim() || "http://localhost:3000";
 
   try {
     // Create Dodo checkout session
@@ -203,17 +228,11 @@ router.post("/checkout", requireAuth, async (req, res) => {
 
     if (!response.ok) {
       const errorData = await response.json().catch(() => null);
-      console.error("Dodo checkout error:", errorData);
-      return res.status(response.status).json({
-        error: "Failed to create checkout session",
-        details: errorData,
-      });
+      console.error("Dodo checkout error:", response.status, errorData?.code || "");
+      return res.status(502).json({ error: "Failed to create checkout session" });
     }
 
     const data = await response.json();
-
-    // Debug: log Dodo checkout response
-    console.log("Dodo checkout response:", JSON.stringify(data, null, 2));
 
     // Store pending checkout to map session -> user + product info
     // Dodo might return checkout_session_id or session_id
@@ -240,6 +259,20 @@ router.post("/checkout", requireAuth, async (req, res) => {
 });
 
 /**
+ * POST /api/payments/demo-checkout
+ * Finish a simulated checkout: no card and no charge. Refused unless demo payments are switched on.
+ */
+router.post("/demo-checkout", requireAuth, (req, res) => {
+  if (paymentsMode() !== "demo") return res.status(403).json({ error: "Demo payments are off on this server." });
+
+  const pkg = DEMO_PACKAGES.find((p) => p.id === req.body?.productId);
+  if (!pkg) return res.status(400).json({ error: "Invalid product" });
+
+  const credits = addCredits(req.user.id, pkg.credits, `demo_${randomUUID()}`, `Demo purchase: ${pkg.credits} credits`, "demo");
+  return res.json({ credits });
+});
+
+/**
  * GET /api/payments/verify
  * Verify a payment was successful (fallback if webhook fails)
  * Query: { paymentId: "pay_xxx" }
@@ -252,7 +285,7 @@ router.get("/verify", requireAuth, async (req, res) => {
   }
 
   try {
-    const response = await fetch(`${DODO_API_BASE}/payments/${paymentId}`, {
+    const response = await fetch(`${DODO_API_BASE}/payments/${encodeURIComponent(paymentId)}`, {
       headers: {
         "Authorization": `Bearer ${process.env.DODO_API_KEY}`,
       },

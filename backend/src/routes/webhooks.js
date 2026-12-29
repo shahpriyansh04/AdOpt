@@ -28,13 +28,6 @@ router.post("/dodo", async (req, res) => {
       rawBody = JSON.stringify(req.body);
     }
     
-    // Log for debugging
-    console.log("Webhook received - headers:", {
-      "webhook-id": req.headers["webhook-id"],
-      "webhook-signature": req.headers["webhook-signature"]?.substring(0, 50) + "...",
-      "webhook-timestamp": req.headers["webhook-timestamp"],
-    });
-    
     // Verify webhook signature
     let verified = false;
     const webhookHeaders = {
@@ -52,7 +45,7 @@ router.post("/dodo", async (req, res) => {
       console.error("Signature verification failed:", verifyError.message);
       
       // For development: allow skipping verification
-      if (process.env.SKIP_WEBHOOK_VERIFY === "true") {
+      if (process.env.SKIP_WEBHOOK_VERIFY === "true" && process.env.NODE_ENV !== "production") {
         console.warn("⚠️ SKIPPING webhook verification (dev mode)");
         verified = true;
       } else {
@@ -100,7 +93,7 @@ async function handlePaymentSucceeded(payload) {
   const checkoutSessionId = data?.checkout_session_id;
   const customerEmail = data?.customer?.email;
   
-  console.log("Processing payment:", { paymentId, checkoutSessionId, customerEmail });
+  console.log("Processing payment:", { paymentId, checkoutSessionId });
   
   // Check if this payment was already processed (idempotency)
   const db = getDb();
@@ -175,7 +168,7 @@ async function handlePaymentSucceeded(payload) {
   }
   
   if (!userId) {
-    console.error("Could not identify user for payment:", paymentId, "email:", customerEmail);
+    console.error("Could not identify user for payment:", paymentId);
     return;
   }
   

@@ -1,0 +1,96 @@
+.ad {
+  position: relative;
+  container-type: inline-size;
+  overflow: hidden;
+}
+
+.photo {
+  position: absolute;
+  inset: 0;
+  background-position: center;
+  background-size: cover;
+}
+
+/* --fit and --lines are set by useAdCopy */
+.copy {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: 5cqw 7cqw 7cqw;
+  transition: color 0.25s;
+}
+
+/* As large as the copy, with a soft edge towards the photo */
+.shade {
+  --edge: 13cqw;
+  position: absolute;
+  z-index: -1;
+  inset: calc(var(--edge) * -1) 0 0;
+  mask-image: linear-gradient(to top, #000 calc(100% - var(--edge)), transparent);
+  transition: background-color 0.25s, opacity 0.25s;
+}
+
+.headline {
+  max-width: 100%;
+  font-family: var(--font-young-serif), Georgia, serif;
+  font-size: calc(var(--size) * var(--fit, 1));
+  font-weight: 400;
+  line-height: 1.14;
+  letter-spacing: -0.01em;
+}
+
+.description {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: var(--lines, 3);
+  margin-top: 2cqw;
+  font-size: max(12px, 4.1cqw);
+  line-height: 1.42;
+  text-wrap: pretty;
+  overflow-wrap: anywhere;
+}
+
+.cta {
+  max-width: 100%;
+  overflow: hidden;
+  margin-top: 4cqw;
+  padding: 2.2cqw 4.6cqw;
+  border-radius: 0.8cqw;
+  background: #f5f4f0;
+  color: #252b26;
+  font-size: max(12px, 4cqw);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.wide .copy {
+  width: 58%;
+  padding: 4cqw 1cqw 4cqw 4.5cqw;
+}
+
+.wide .shade {
+  --edge: 9cqw;
+  inset: calc(var(--edge) * -1) calc(var(--edge) * -1) 0 0;
+  mask-image:
+    linear-gradient(to top, #000 calc(100% - var(--edge)), transparent),
+    linear-gradient(to right, #000 calc(100% - var(--edge)), transparent);
+  mask-composite: intersect;
+}
+
+.wide .description {
+  margin-top: 1.4cqw;
+  font-size: max(11.5px, 3.1cqw);
+}
+
+.wide .cta {
+  margin-top: 2.4cqw;
+  padding: 1.3cqw 3cqw;
+  font-size: max(11.5px, 3cqw);
+}

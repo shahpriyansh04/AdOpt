@@ -1,105 +1,100 @@
-"use client";
-
+import Image from "next/image";
+import localFont from "next/font/local";
 import Link from "next/link";
 import Button from "@/components/ui/Button";
-import { Dna, Megaphone, Sparkles } from "lucide-react";
+import { bandColors, bandStyle } from "@/lib/brandColor";
+import coffee from "@/assets/landing/coffee-sleeve.webp";
+import displayAd from "@/assets/landing/ad-display.webp";
+import storyAd from "@/assets/landing/ad-story.webp";
+import styles from "./landing.module.css";
+
+const karla = localFont({
+  src: "./fonts/karla-latin-wght-normal.woff2",
+  variable: "--font-karla",
+  weight: "200 800",
+  display: "swap",
+  preload: false,
+});
+
+// A fictional brand, shown the way AdOpt reads a real one
+const northwind = {
+  name: "Northwind Coffee",
+  tagline: "Fresh roasts for slower mornings",
+  tone: "Warm, honest",
+  accent: "#66715a",
+  palette: ["#3a2a22", "#66715a", "#a87860", "#d9c8b0", "#f4eee2"],
+};
 
 export default function WelcomePage() {
   return (
-    <div className="min-h-screen bg-[#0f0d15] overflow-hidden relative">
-      {/* Vignette background */}
-      <div 
-        className="absolute inset-0 pointer-events-none"
-        style={{
-          background: "radial-gradient(ellipse 80% 60% at 50% 40%, #171520 0%, #0f0d15 50%, #0a0812 100%)"
-        }}
-      />
-      
-      {/* Subtle glow effect at center */}
-      <div className="pointer-events-none absolute inset-0">
-        <div 
-          className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[800px] h-[600px] rounded-full"
-          style={{
-            background: "radial-gradient(ellipse, rgba(232, 168, 124, 0.08) 0%, transparent 70%)",
-            animation: "glow-pulse 3s ease-in-out infinite"
-          }}
-        />
-      </div>
-
-      <div className="relative z-10 flex flex-col items-center justify-center min-h-screen px-6 py-20">
-        {/* Hero Text */}
-        <div 
-          className="text-center mb-16 opacity-0"
-          style={{ animation: "fade-in 0.5s ease-out 0.2s forwards" }}
-        >
-          <h1 className="text-6xl md:text-7xl font-serif text-[#faf6f1] tracking-tight mb-4">
-            AdOpt
-          </h1>
-          <p className="text-base text-white/60 max-w-md mx-auto leading-relaxed">
-            AI-powered advertising that adapts to your brand's DNA.
-          </p>
-        </div>
-
-        {/* Floating Cards */}
-        <div className="flex items-center justify-center gap-6 md:gap-10 mb-16">
-          {/* Card 1 - DNA Helix */}
-          <div 
-            className="w-28 h-36 md:w-36 md:h-44 flex items-center justify-center rounded-2xl opacity-0"
-            style={{ 
-              background: "rgba(28, 25, 36, 0.8)",
-              border: "1px solid rgba(250, 246, 241, 0.05)",
-              boxShadow: "0 20px 40px rgba(0, 0, 0, 0.4), 0 0 60px rgba(232, 168, 124, 0.1)",
-              transform: "perspective(1000px) rotateX(2deg)",
-              animation: "fade-in 0.5s ease-out 0.4s forwards, float 4s ease-in-out 0.9s infinite"
-            }}
-          >
-            <Dna className="w-10 h-10 md:w-14 md:h-14 text-[#e8a87c]" strokeWidth={1.2} style={{ filter: "drop-shadow(0 0 8px rgba(232, 168, 124, 0.5))" }} />
-          </div>
-
-          {/* Card 2 - Megaphone (center, larger) */}
-          <div 
-            className="w-32 h-40 md:w-44 md:h-52 flex items-center justify-center rounded-2xl opacity-0"
-            style={{ 
-              background: "rgba(28, 25, 36, 0.8)",
-              border: "1px solid rgba(250, 246, 241, 0.05)",
-              boxShadow: "0 25px 50px rgba(0, 0, 0, 0.5), 0 0 80px rgba(232, 168, 124, 0.15)",
-              transform: "perspective(1000px) rotateX(2deg)",
-              animation: "fade-in 0.5s ease-out 0.5s forwards, float 4.5s ease-in-out 1s infinite"
-            }}
-          >
-            <Megaphone className="w-12 h-12 md:w-16 md:h-16 text-[#e8a87c]" strokeWidth={1.2} style={{ filter: "drop-shadow(0 0 8px rgba(232, 168, 124, 0.5))" }} />
-          </div>
-
-          {/* Card 3 - Sparkles */}
-          <div 
-            className="w-28 h-36 md:w-36 md:h-44 flex items-center justify-center rounded-2xl opacity-0"
-            style={{ 
-              background: "rgba(28, 25, 36, 0.8)",
-              border: "1px solid rgba(250, 246, 241, 0.05)",
-              boxShadow: "0 20px 40px rgba(0, 0, 0, 0.4), 0 0 60px rgba(232, 168, 124, 0.1)",
-              transform: "perspective(1000px) rotateX(2deg)",
-              animation: "fade-in 0.5s ease-out 0.6s forwards, float 5s ease-in-out 1.1s infinite"
-            }}
-          >
-            <Sparkles className="w-10 h-10 md:w-14 md:h-14 text-[#e8a87c]" strokeWidth={1.2} style={{ filter: "drop-shadow(0 0 8px rgba(232, 168, 124, 0.5))" }} />
+    <main className={`${styles.page} ${karla.variable}`} style={bandStyle(bandColors([northwind.accent]))}>
+      <div className={styles.hero}>
+        <div className={styles.intro}>
+          <h1 className={styles.name}>AdOpt</h1>
+          <div className={styles.pitch}>
+            <p className={styles.tagline}>AI-powered advertising that adapts to your brand&apos;s DNA.</p>
+            {/* The button inside is the tab stop */}
+            <Link href="/auth/login" tabIndex={-1} className="inline-block mt-9">
+              <Button variant="primary">Get started</Button>
+            </Link>
           </div>
         </div>
-
-        {/* Primary CTA */}
-        <div 
-          className="opacity-0"
-          style={{ animation: "fade-in 0.5s ease-out 0.8s forwards" }}
-        >
-          <Link href="/auth/login">
-            <Button variant="primary">
-              Get started
-            </Button>
-          </Link>
+        <div className={styles.picture}>
+          <Image src={coffee} alt="A cup of coffee and scattered beans, seen from above" fill preload placeholder="blur" sizes="(max-width: 760px) 100vw, 64vw" className="object-cover" />
         </div>
       </div>
 
-      {/* Bottom gradient fade */}
-      <div className="absolute bottom-0 left-0 right-0 h-32 bg-gradient-to-t from-[#0a0812] to-transparent pointer-events-none" />
-    </div>
+      <div className={styles.band}>
+        <span>{northwind.name}</span>
+        <span>{northwind.tagline}</span>
+        <span>{northwind.tone}</span>
+      </div>
+
+      <div className={styles.steps}>
+        <section className={styles.step}>
+          <h2>Brand DNA</h2>
+          <p>Colours, fonts and tone, read from your website.</p>
+          <div className={styles.palette} role="img" aria-label="Brand palette: dark brown, sage, terracotta, sand and cream">
+            {northwind.palette.map((color) => (
+              <span key={color} style={{ background: color }} />
+            ))}
+          </div>
+          <div className={styles.fonts}>
+            <span className={styles.fontHeading}>Young Serif</span>
+            <span className={styles.fontBody}>Karla</span>
+          </div>
+        </section>
+
+        <section className={styles.step}>
+          <h2>Campaign</h2>
+          <p>One idea, written in the brand&apos;s voice.</p>
+          <div className={styles.campaign}>How to Brew Better Coffee at Home</div>
+          <p className={styles.campaignText}>Simple tips on grind, water and timing from our roasters.</p>
+        </section>
+
+        <section className={`${styles.step} ${styles.creatives}`}>
+          <div>
+            <h2>Creatives</h2>
+            <p>Sized for each format.</p>
+          </div>
+          <div className={`${styles.ad} ${styles.display}`} role="img" aria-label="Display ad: Fresh roasts, free delivery. Order your first bag today. Shop beans">
+            <Image src={displayAd} alt="" fill sizes="(max-width: 760px) 60vw, 380px" className="object-cover" />
+            <div className={styles.copy}>
+              <strong>Fresh roasts, free delivery</strong>
+              <span>Order your first bag today.</span>
+            </div>
+            <span className={styles.action}>Shop beans</span>
+          </div>
+          <div className={`${styles.ad} ${styles.story}`} role="img" aria-label="Story ad: Grind it right. Three small changes that make home coffee taste better. Read the guide">
+            <Image src={storyAd} alt="" fill sizes="(max-width: 760px) 30vw, 180px" className="object-cover" />
+            <div className={styles.copy}>
+              <strong>Grind it right</strong>
+              <span>Three small changes that make home coffee taste better.</span>
+            </div>
+            <span className={styles.action}>Read the guide</span>
+          </div>
+        </section>
+      </div>
+    </main>
   );
 }
